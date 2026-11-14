@@ -717,6 +717,11 @@ function Sales() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-background">
+            {Number(detailSale?.raw?.loyaltyPointsUsed || 0) > 0 && (
+              <div className="border-b border-border p-4 text-sm text-text-primary">
+                Paiement en points : {detailSale.raw.loyaltyPointsUsed} points ({formatAmount(detailSale.raw.loyaltyAmount, detailSale.raw.currencyCode)}) · Complément payé : {detailSale.total}
+              </div>
+            )}
             <div className="hidden grid-cols-[minmax(0,1.8fr)_100px_120px_120px] gap-3 border-b border-border bg-surface/60 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-text-secondary sm:grid">
               <span>Produit</span>
               <span className="text-right">Qte</span>

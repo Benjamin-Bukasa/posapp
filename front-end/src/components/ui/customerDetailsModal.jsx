@@ -16,12 +16,13 @@ export default function CustomerDetailsModal({ customer, editing, onClose, onSav
   const [loading, setLoading] = useState(!editing);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(Number(customer.points || 0));
 
   useEffect(() => {
     if (editing) return;
     let active = true;
     apiGet(`/api/customers/${customer.id}`).then((data) => {
-      if (active) setOrders(data.orders || []);
+      if (active) { setOrders(data.orders || []); setLoyaltyPoints(Number(data.points || 0)); }
     }).catch((err) => {
       if (active) setError(err.message || "Impossible de charger l’historique.");
     }).finally(() => { if (active) setLoading(false); });
@@ -60,6 +61,7 @@ export default function CustomerDetailsModal({ customer, editing, onClose, onSav
           <button type="button" onClick={onClose} disabled={saving} aria-label="Fermer"><X size={20} /></button>
         </div>
         <p className="my-3 text-sm text-text-secondary">{[customer.firstName, customer.lastName].filter(Boolean).join(" ")}</p>
+        <p className="mb-4 rounded-lg border border-border p-3 text-sm">Points de fidélité : <strong>{loyaltyPoints}</strong></p>
         {editing ? (
           <form onSubmit={submit}>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -84,6 +86,7 @@ export default function CustomerDetailsModal({ customer, editing, onClose, onSav
                   <span>{shortId(order.id, "VTE-")} · {formatDate(order.createdAt)}</span>
                   <span>{formatAmount(order.total, order.currencyCode)} · {statuses[order.status] || order.status}</span>
                 </div>
+                {Number(order.loyaltyPointsUsed || 0) > 0 && <p className="mt-2 text-sm text-text-secondary">Paiement en points : {order.loyaltyPointsUsed} points ({formatAmount(order.loyaltyAmount, order.currencyCode)}) · Complément : {formatAmount(order.total, order.currencyCode)}</p>}
                 <ul className="mt-3 space-y-1 text-sm text-text-secondary">
                   {order.items.map((item) => <li key={item.id}>{item.product?.name || "Produit"} × {item.quantity} — {formatAmount(item.total, item.currencyCode || order.currencyCode)}</li>)}
                 </ul>

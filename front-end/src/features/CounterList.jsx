@@ -49,6 +49,8 @@ const CounterList = () => {
   const clearCartItemGift = useCounterStore((state) => state.clearCartItemGift);
   const showToast = useToastStore((state) => state.showToast);
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+  const [discountAmount, setDiscountAmount] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
   const [giftEditorItemId, setGiftEditorItemId] = useState(null);
   const [giftReasonType, setGiftReasonType] = useState("MANUAL");
   const [giftReasonNote, setGiftReasonNote] = useState("");
@@ -121,6 +123,8 @@ const CounterList = () => {
 
   useEffect(() => {
     if (cartItems.length === 0) {
+      setDiscountAmount("");
+      setDiscountReason("");
       closeMobileCart();
     }
   }, [cartItems.length, closeMobileCart]);
@@ -335,7 +339,7 @@ const CounterList = () => {
   };
 
   const totalItems = cartItems.reduce((sum, item) => sum + item.cartQty, 0);
-  const totalAmount = cartItems.reduce(
+  const subtotalAmount = cartItems.reduce(
     (sum, item) =>
       item.isGift
         ? sum
@@ -348,6 +352,16 @@ const CounterList = () => {
             item.cartQty,
     0,
   );
+  const numericDiscount = Number(discountAmount || 0);
+  const discountError = !Number.isFinite(numericDiscount) || numericDiscount < 0 ||
+    Math.abs(numericDiscount * 100 - Math.round(numericDiscount * 100)) > 0.000001
+    ? "Saisissez une réduction positive avec au maximum deux décimales."
+    : Math.round(numericDiscount * 100) > Math.round(subtotalAmount * 100)
+      ? "La réduction ne peut pas dépasser le montant de la facture."
+      : numericDiscount > 0 && !discountReason.trim()
+        ? "Indiquez le motif de la réduction."
+        : "";
+  const totalAmount = Math.max(0, Math.round((subtotalAmount - (Number.isFinite(numericDiscount) ? numericDiscount : 0)) * 100) / 100);
   const giftedAmount = cartItems.reduce(
     (sum, item) =>
       !item.isGift
@@ -435,7 +449,6 @@ const CounterList = () => {
     giftThresholdAmount: item.isGift ? item.giftThresholdAmount : null,
   });
 
-  const totalGrossAmount = totalAmount + giftedAmount;
   const totalBonusGiftCount = cartItems.filter(
     (item) => item.isGift && item.giftReasonType === "BONUS_POINTS",
   ).length;
@@ -477,8 +490,14 @@ const CounterList = () => {
     method,
     customer,
     pointsEarned,
+    loyaltyPointsUsed = 0,
+    loyaltyAmount = 0,
   }) => {
-    if (amount < totalAmount) {
+    if (discountError) {
+      showToast({ title: "Réduction invalide", message: discountError, variant: "warning" });
+      return;
+    }
+    if (amount < Math.round((totalAmount - loyaltyAmount) * 100) / 100) {
       showToast({
         title: "Paiement insuffisant",
         message: "Le montant recu est inferieur au total.",
@@ -495,6 +514,9 @@ const CounterList = () => {
         originalAmountReceived,
         paymentCurrencyCode,
         pointsEarned,
+        loyaltyPointsUsed,
+        discountAmount: numericDiscount,
+        discountReason: numericDiscount > 0 ? discountReason.trim() : "",
         items: cartItems.map((item) => ({
           productId: item.id,
           quantity: item.cartQty,
@@ -526,7 +548,7 @@ const CounterList = () => {
       showToast({
         title: "Paiement accepte",
         message: `Methode: ${method}. Total: ${formatPrimaryAmount(
-          totalAmount,
+          Number(createdOrder.total),
           currencySettings,
         )}`,
         variant: "success",
@@ -964,12 +986,23 @@ const CounterList = () => {
           </div>
 
           <div className="mt-3 rounded-xl border border-border bg-surface p-3">
+            <div className="mb-3 space-y-2 text-sm text-text-primary">
+              <div className="flex justify-between"><span>Sous-total</span><span>{formatPrimaryAmount(subtotalAmount, currencySettings)}</span></div>
+              <label className="block">Réduction ({currencySettings.primaryCurrencyCode})
+                <input type="number" min="0" max={subtotalAmount} step="0.01" value={discountAmount} onChange={(event) => setDiscountAmount(event.target.value)} placeholder="0.00" disabled={!cartItems.length} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2" />
+              </label>
+              <label className="block">Motif de réduction{numericDiscount > 0 ? " (obligatoire)" : ""}
+                <textarea value={discountReason} onChange={(event) => setDiscountReason(event.target.value)} maxLength={1000} disabled={!cartItems.length} placeholder="Ex. : geste commercial" className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2" rows={2} />
+              </label>
+              {discountError && <p role="alert" className="text-danger">{discountError}</p>}
+              <div className="flex justify-between font-semibold"><span>Total à payer</span><span>{formatPrimaryAmount(totalAmount, currencySettings)}</span></div>
+            </div>
             <div className="flex flex-col gap-2">
               <Button
                 label="Valider la vente"
                 variant="primary"
                 size="default"
-                disabled={cartItems.length === 0 || !cashSession}
+                disabled={cartItems.length === 0 || !cashSession || Boolean(discountError)}
                 onClick={() => {
                   setIsPaymentOpen(true);
                 }}
@@ -1009,6 +1042,8 @@ const CounterList = () => {
         onClose={() => setIsPaymentOpen(false)}
         cartItems={cartItems}
         totalAmount={totalAmount}
+        discountAmount={numericDiscount}
+        discountReason={discountReason.trim()}
         currencySettings={currencySettings}
         cashSession={cashSession}
         onConfirm={handleConfirmSale}

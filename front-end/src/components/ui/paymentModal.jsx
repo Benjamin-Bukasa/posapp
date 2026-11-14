@@ -40,6 +40,8 @@ const PaymentModal = ({
   onClose,
   cartItems = [],
   totalAmount = 0,
+  discountAmount = 0,
+  discountReason = "",
   currencySettings,
   cashSession = null,
   onConfirm,
@@ -58,6 +60,7 @@ const PaymentModal = ({
   const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [bonusProgram, setBonusProgram] = useState(null);
+  const [pointsToUse, setPointsToUse] = useState("");
   const user = useAuthStore((state) => state.user);
   const showToast = useToastStore((state) => state.showToast);
   const canCreateCustomer = hasAnyPermission(user, ["customers.create"]);
@@ -96,7 +99,7 @@ const PaymentModal = ({
     try {
       const program = await apiGet("/api/customer-bonus-programs/current");
       setBonusProgram(program || null);
-    } catch (_error) {
+    } catch {
       setBonusProgram(null);
     }
   }, []);
@@ -106,23 +109,12 @@ const PaymentModal = ({
   const secondaryEnabled = hasSecondaryCurrency(currencySettings);
   const exchangeRateLabel = buildSecondaryRateLabel(currencySettings);
 
-  const resolvedTotalAmount = useMemo(() => {
-    const computed = cartItems.reduce(
-      (sum, item) =>
-        item.isGift
-          ? sum
-          : sum +
-            convertToPrimaryAmount(
-              item.price ?? 0,
-              item.currencyCode,
-              currencySettings,
-            ) *
-              Number(item.cartQty || 0),
-      0,
-    );
-
-    return computed > 0 ? computed : Number(totalAmount || 0);
-  }, [cartItems, currencySettings, totalAmount]);
+  const invoiceTotalAmount = Number(totalAmount || 0);
+  const numericPointsToUse = Number(pointsToUse || 0);
+  const pointValue = Number(bonusProgram?.pointValueAmount || 0);
+  const loyaltyAmount = selectedCustomer && Number.isSafeInteger(numericPointsToUse) && numericPointsToUse > 0
+    ? Math.round(numericPointsToUse * pointValue * 100) / 100 : 0;
+  const resolvedTotalAmount = Math.max(0, Math.round((invoiceTotalAmount - loyaltyAmount) * 100) / 100);
   const giftedAmount = useMemo(
     () =>
       cartItems.reduce(
@@ -144,11 +136,12 @@ const PaymentModal = ({
   useEffect(() => {
     if (!isOpen) return;
     setMethod("cash");
-    setAmount(formatEditableAmount(resolvedTotalAmount));
+    setAmount(formatEditableAmount(invoiceTotalAmount));
     setAmountDirty(false);
     setPaymentCurrencyCode(primaryCurrencyCode);
     setCustomerQuery("");
     setSelectedCustomer(null);
+    setPointsToUse("");
     setIsCustomerMenuOpen(false);
     setSubmitting(false);
     loadCustomers();
@@ -158,8 +151,14 @@ const PaymentModal = ({
     loadBonusProgram,
     loadCustomers,
     primaryCurrencyCode,
-    resolvedTotalAmount,
+    invoiceTotalAmount,
   ]);
+
+  useEffect(() => {
+    if (isOpen && !amountDirty) {
+      setAmount(formatEditableAmount(convertCurrencyAmount(resolvedTotalAmount, primaryCurrencyCode, paymentCurrencyCode || primaryCurrencyCode, currencySettings)));
+    }
+  }, [isOpen, amountDirty, resolvedTotalAmount, primaryCurrencyCode, paymentCurrencyCode, currencySettings]);
 
   const inputAmount = useMemo(() => {
     const value = parseFloat(String(amount || "").replace(",", "."));
@@ -241,11 +240,6 @@ const PaymentModal = ({
     [amountEquivalentCurrencyCode, currencySettings, primaryCurrencyCode],
   );
 
-  const canSubmitPayment =
-    Boolean(cashSession) &&
-    (resolvedTotalAmount > 0 || giftedAmount > 0) &&
-    !submitting;
-
   const pointsEarned = useMemo(() => {
     if (!selectedCustomer || resolvedTotalAmount <= 0) return 0;
     const threshold = Number(bonusProgram?.amountThreshold || 0);
@@ -261,7 +255,7 @@ const PaymentModal = ({
         Math.floor(resolvedTotalAmount / threshold) * Math.trunc(points),
       );
     }
-    return Math.max(1, Math.floor(resolvedTotalAmount / 10));
+    return bonusProgram ? 0 : Math.max(1, Math.floor(resolvedTotalAmount / 10));
   }, [bonusProgram, selectedCustomer, resolvedTotalAmount]);
   const bonusGiftPointsPreview = useMemo(() => {
     if (!selectedCustomer) return 0;
@@ -283,6 +277,17 @@ const PaymentModal = ({
       return sum + Math.max(1, Math.ceil(lineTotal / pointValueAmount));
     }, 0);
   }, [bonusProgram?.pointValueAmount, cartItems, currencySettings, selectedCustomer]);
+
+  const availablePoints = Math.max(0, Number(selectedCustomer?.points || 0) - bonusGiftPointsPreview);
+  const maxPaymentPoints = pointValue > 0 ? Math.min(availablePoints, Math.floor((invoiceTotalAmount + 0.0000001) / pointValue)) : 0;
+  const loyaltyError = !Number.isSafeInteger(numericPointsToUse) || numericPointsToUse < 0
+    ? "Saisissez un nombre entier de points positif."
+    : numericPointsToUse > 0 && (!selectedCustomer || pointValue <= 0)
+      ? "Sélectionnez un client et configurez la valeur d’un point."
+      : numericPointsToUse > availablePoints ? "Le solde de points disponible est insuffisant."
+        : loyaltyAmount > invoiceTotalAmount ? "La valeur des points dépasse le montant de la facture."
+          : numericPointsToUse > 0 && loyaltyAmount <= 0 ? "La valeur des points est trop faible." : "";
+  const canSubmitPayment = Boolean(cashSession) && cartItems.length > 0 && !submitting && !loyaltyError;
 
   const keypad = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "<-"];
 
@@ -323,6 +328,8 @@ const PaymentModal = ({
   }, [customerQuery, customers]);
 
   const handleSelectCustomer = (customer) => {
+    setPointsToUse("");
+    setAmountDirty(false);
     setSelectedCustomer(customer);
     setCustomerQuery(`${customer.name} - ${customer.phone}`);
     setIsCustomerMenuOpen(false);
@@ -359,6 +366,7 @@ const PaymentModal = ({
   };
 
   const handleSubmitPayment = async () => {
+    if (submitting || loyaltyError) return;
     if (!cashSession) {
       showToast({
         title: "Caisse fermee",
@@ -387,6 +395,8 @@ const PaymentModal = ({
         method,
         customer: selectedCustomer,
         pointsEarned,
+        loyaltyPointsUsed: numericPointsToUse,
+        loyaltyAmount,
       });
     } finally {
       setSubmitting(false);
@@ -514,6 +524,20 @@ const PaymentModal = ({
                   </div>
                 </div>
               ) : null}
+              {selectedCustomer && (
+                <div className="mt-3 space-y-2 rounded-lg border border-border p-3 text-sm text-text-primary">
+                  <p className="font-semibold">Payer avec les points de fidélité</p>
+                  {pointValue > 0 ? <>
+                    <p className="text-xs text-text-secondary">1 point = {formatPrimaryAmount(pointValue, currencySettings)} · {availablePoints} points disponibles{bonusGiftPointsPreview > 0 ? ` (${bonusGiftPointsPreview} réservés aux articles offerts)` : ""}</p>
+                    <label className="block">Points à utiliser
+                      <input type="number" min="0" step="1" max={maxPaymentPoints} value={pointsToUse} disabled={submitting} onChange={(event) => { setPointsToUse(event.target.value); setAmountDirty(false); }} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2" placeholder="0" />
+                    </label>
+                    <button type="button" disabled={submitting || maxPaymentPoints <= 0} onClick={() => { setPointsToUse(String(maxPaymentPoints)); setAmountDirty(false); }} className="text-secondary disabled:opacity-50">Utiliser le maximum ({maxPaymentPoints} points)</button>
+                    {loyaltyAmount > 0 && <p>Paiement en points : {formatPrimaryAmount(loyaltyAmount, currencySettings)} · Reste à payer : {formatPrimaryAmount(resolvedTotalAmount, currencySettings)}</p>}
+                    {loyaltyError && <p role="alert" className="text-danger">{loyaltyError}</p>}
+                  </> : <p className="text-xs text-text-secondary">Renseignez la valeur d’un point dans le programme de fidélité actif pour activer le paiement en points.</p>}
+                </div>
+              )}
               {selectedCustomer && pointsEarned > 0 ? (
                 <p className="mt-2 text-xs text-text-secondary">
                   +{pointsEarned} points a l'achat
@@ -602,7 +626,7 @@ const PaymentModal = ({
                 <span className="text-text-secondary">Valeur panier ({primaryCurrencyCode})</span>
                 <div className="flex flex-col items-end">
                   <span className="font-semibold text-text-primary">
-                    {formatPrimaryAmount(resolvedTotalAmount + giftedAmount, currencySettings)}
+                    {formatPrimaryAmount(invoiceTotalAmount + discountAmount + giftedAmount, currencySettings)}
                   </span>
                 </div>
               </div>
@@ -616,8 +640,14 @@ const PaymentModal = ({
                   </div>
                 </div>
               ) : null}
+              {discountAmount > 0 && (
+                <div className="mt-2 text-sm text-text-secondary">
+                  <div className="flex justify-between gap-2"><span>Réduction</span><span>-{formatPrimaryAmount(discountAmount, currencySettings)}</span></div>
+                  <p className="mt-1 break-words">Motif : {discountReason}</p>
+                </div>
+              )}
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span className="text-text-secondary">Total ({primaryCurrencyCode})</span>
+                <span className="text-text-secondary">Reste à payer ({primaryCurrencyCode})</span>
                 <div className="flex flex-col items-end">
                   <span className="font-semibold text-text-primary">
                     {formatPrimaryAmount(resolvedTotalAmount, currencySettings)}

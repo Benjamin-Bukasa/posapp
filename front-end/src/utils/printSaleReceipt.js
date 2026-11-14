@@ -90,8 +90,16 @@ const buildTotalsRows = ({
   if (settings.showSubtotal) {
     rows.push(["Sous-total", formatAmount(order?.subtotal ?? total, currencyCode), false]);
   }
+  if (Number(order?.discountAmount || 0) > 0) {
+    rows.push(["Réduction", `-${formatAmount(order.discountAmount, currencyCode)}`, false]);
+    rows.push(["Motif", order.discountReason || "", false]);
+  }
   if (settings.showTotal) {
-    rows.push(["Total", formatAmount(total, currencyCode), true]);
+    if (Number(order?.loyaltyAmount || 0) > 0) {
+      rows.push(["Total facture", formatAmount(total + Number(order.loyaltyAmount), currencyCode), true]);
+      rows.push([`Points utilisés (${order.loyaltyPointsUsed})`, formatAmount(order.loyaltyAmount, currencyCode), false]);
+    }
+    rows.push([Number(order?.loyaltyAmount || 0) > 0 ? "Reste à payer" : "Total", formatAmount(total, currencyCode), true]);
   }
   if (settings.showPaymentMethod) {
     rows.push([

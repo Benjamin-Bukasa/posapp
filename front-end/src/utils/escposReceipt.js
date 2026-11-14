@@ -199,8 +199,15 @@ export const buildEscPosReceipt = ({
   if (settings.showSubtotal) {
     totals.push(["Sous-total", formatAmount(order?.subtotal ?? total, currencyCode)]);
   }
+  if (Number(order?.discountAmount || 0) > 0) {
+    totals.push(["Reduction", `-${formatAmount(order.discountAmount, currencyCode)}`]);
+  }
   if (settings.showTotal) {
-    totals.push(["Total", formatAmount(total, currencyCode)]);
+    if (Number(order?.loyaltyAmount || 0) > 0) {
+      totals.push(["Total facture", formatAmount(total + Number(order.loyaltyAmount), currencyCode)]);
+      totals.push(["Paiement points", formatAmount(order.loyaltyAmount, currencyCode)]);
+    }
+    totals.push([Number(order?.loyaltyAmount || 0) > 0 ? "Reste a payer" : "Total", formatAmount(total, currencyCode)]);
   }
   if (settings.showPaymentMethod) {
     totals.push(["Paiement", methodLabels[payment?.method] || payment?.method || "--"]);
@@ -220,6 +227,13 @@ export const buildEscPosReceipt = ({
   totals.forEach(([label, value]) => {
     pushText(bytes, `${padRight(label, totalsLabelWidth)}${padLeft(value, totalsValueWidth)}\n`);
   });
+  if (Number(order?.loyaltyPointsUsed || 0) > 0) {
+    pushText(bytes, `Points de fidelite utilises: ${order.loyaltyPointsUsed}\n`);
+  }
+  if (Number(order?.discountAmount || 0) > 0) {
+    wrapText(`Motif de reduction: ${order.discountReason || ""}`, width)
+      .forEach((line) => pushText(bytes, `${line}\n`));
+  }
 
   if (settings.showLoyaltyPoints && Number(order?.loyaltyPoints || 0) > 0) {
     pushText(bytes, `${"-".repeat(width)}\n`);

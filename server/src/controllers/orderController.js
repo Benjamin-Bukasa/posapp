@@ -1,6 +1,8 @@
 const { randomUUID } = require("crypto");
 const prisma = require("../config/prisma");
 const { Prisma } = require("@prisma/client");
+const { calculateOrderDiscount } = require("../utils/orderDiscount");
+const { calculateLoyaltyPayment, debitLoyaltyPoints } = require("../utils/loyaltyPayment");
 const {
   convertAmount,
   loadTenantCurrencySettings,
@@ -447,6 +449,10 @@ const buildOrderAuditSnapshot = (order) => {
     originalAmountReceived:
       payment?.originalAmount == null ? null : Number(payment.originalAmount),
     total: Number(order?.total || 0),
+    discountAmount: Number(order?.discountAmount || 0),
+    discountReason: order?.discountReason || null,
+    loyaltyPointsUsed: Number(order?.loyaltyPointsUsed || 0),
+    loyaltyAmount: Number(order?.loyaltyAmount || 0),
     items: (order?.items || []).map((item) => ({
       productId: item.productId,
       productName: item.product?.name || "",
@@ -471,6 +477,10 @@ const buildAuditChanges = (beforeSnapshot, afterSnapshot) => {
     ["originalAmountReceived", "Montant remis"],
     ["originalPaymentCurrencyCode", "Devise remise"],
     ["total", "Total"],
+    ["discountAmount", "Réduction"],
+    ["discountReason", "Motif de réduction"],
+    ["loyaltyPointsUsed", "Points utilisés"],
+    ["loyaltyAmount", "Paiement en points"],
   ];
 
   candidates.forEach(([field, label]) => {
@@ -679,6 +689,10 @@ const listOrders = async (req, res) => {
         .join(" "),
       total: item.total,
       itemsCount: item.items?.length || 0,
+      discountAmount: item.discountAmount,
+      discountReason: item.discountReason || "",
+      loyaltyPointsUsed: item.loyaltyPointsUsed,
+      loyaltyAmount: item.loyaltyAmount,
       createdAt: item.createdAt,
     }));
 
@@ -834,6 +848,15 @@ const cancelOrderSale = async ({
 
   const runCancelTransaction = async ({ aggregateOnly = false } = {}) => {
     await prisma.$transaction(async (tx) => {
+      const canceled = await tx.order.updateMany({
+        where: { id: existingOrder.id, tenantId, status: { not: "CANCELED" } },
+        data: { status: "CANCELED" },
+      });
+      if (canceled.count !== 1) throw Object.assign(new Error("Cette vente est déjà annulée."), { status: 409 });
+      if (existingOrder.customerId && existingOrder.loyaltyPointsUsed > 0) {
+        await tx.customer.update({ where: { id: existingOrder.customerId }, data: { points: { increment: existingOrder.loyaltyPointsUsed } } });
+        await tx.bonusRecord.create({ data: { tenantId, customerId: existingOrder.customerId, points: existingOrder.loyaltyPointsUsed, reason: `Remboursement des points - vente annulée ${existingOrder.id}` } });
+      }
       let movementRows = [];
 
       if (aggregateOnly) {
@@ -990,6 +1013,9 @@ const updateOrder = async (req, res) => {
       "sales.update_store",
     );
     const hydratedExistingOrder = await hydrateOrdersWithCurrencyCodes(existingOrder);
+    if (existingOrder.loyaltyPointsUsed > 0 && customerId !== undefined && customerId !== existingOrder.customerId) {
+      return res.status(400).json({ message: "Le client d’une vente payée avec des points ne peut pas être remplacé." });
+    }
     if (existingOrder.status === "CANCELED") {
       return res.status(409).json({ message: "Impossible de modifier une vente supprimee." });
     }
@@ -1076,7 +1102,22 @@ const updateOrder = async (req, res) => {
         currencySettings,
       ),
     );
-    const nextOrderTotal = Number(nextSaleSnapshot.total || 0);
+    const preservedDiscount = roundMoney(convertAmount(
+      Number(existingOrder.discountAmount || 0),
+      hydratedExistingOrder.currencyCode || primaryCurrencyCode,
+      primaryCurrencyCode,
+      currencySettings,
+    ));
+    const discount = calculateOrderDiscount(
+      nextSaleSnapshot.total,
+      preservedDiscount,
+      existingOrder.discountReason || "",
+    );
+    const preservedLoyaltyAmount = roundMoney(convertAmount(Number(existingOrder.loyaltyAmount || 0), hydratedExistingOrder.currencyCode || primaryCurrencyCode, primaryCurrencyCode, currencySettings));
+    if (preservedLoyaltyAmount > discount.total) {
+      return res.status(400).json({ message: "Le nouveau total est inférieur au paiement en points déjà utilisé. Annulez la vente pour restituer les points." });
+    }
+    const nextOrderTotal = roundMoney(discount.total - preservedLoyaltyAmount);
     validateGiftEligibility(nextSaleSnapshot);
 
     if (!Number.isFinite(convertedPaidAmount) || convertedPaidAmount < nextOrderTotal) {
@@ -1160,7 +1201,10 @@ const updateOrder = async (req, res) => {
         where: { id: existingOrder.id },
         data: {
           customerId: customerId === undefined ? existingOrder.customerId : customer?.id || null,
-          subtotal: nextOrderTotal,
+          subtotal: roundMoney(nextSaleSnapshot.total),
+          discountAmount: discount.discountAmount,
+          discountReason: discount.discountReason,
+          loyaltyAmount: preservedLoyaltyAmount,
           total: nextOrderTotal,
         },
       });
@@ -1362,7 +1406,9 @@ const createOrder = async (req, res) => {
     originalAmountReceived,
     paymentCurrencyCode,
     reference,
-    pointsEarned,
+    discountAmount = 0,
+    discountReason = "",
+    loyaltyPointsUsed = 0,
   } = req.body || {};
 
   if (!Array.isArray(items) || !items.length) {
@@ -1550,7 +1596,19 @@ const createOrder = async (req, res) => {
     });
   }
 
-  const total = roundMoney(saleSnapshot.total);
+  let discount;
+  try {
+    discount = calculateOrderDiscount(saleSnapshot.total, discountAmount, discountReason);
+  } catch (error) {
+    return res.status(error.status || 400).json({ message: error.message });
+  }
+  let loyaltyPayment;
+  try {
+    loyaltyPayment = calculateLoyaltyPayment({ total: discount.total, points: loyaltyPointsUsed, customer, pointValue: Number(activeBonusProgram?.pointValueAmount || 0), reservedPoints: totalBonusPointsUsed });
+  } catch (error) {
+    return res.status(error.status || 400).json({ message: error.message });
+  }
+  const total = loyaltyPayment.total;
   const primaryCurrencyCode = currencySettings.primaryCurrencyCode;
   const normalizedPaymentCurrencyCode = normalizeCurrencyCode(
     paymentCurrencyCode || primaryCurrencyCode,
@@ -1610,13 +1668,12 @@ const createOrder = async (req, res) => {
 
   const configuredPoints = computeProgramPoints(total, activeBonusProgram);
   const loyaltyPoints =
-    configuredPoints > 0
+    activeBonusProgram
       ? configuredPoints
-      : Number.isInteger(Number(pointsEarned))
-        ? Math.max(0, Number(pointsEarned))
-        : 0;
+      : customer && total > 0 ? Math.max(1, Math.floor(total / 10)) : 0;
 
   const createdOrder = await prisma.$transaction(async (tx) => {
+    await debitLoyaltyPoints(tx, { id: customer?.id, tenantId: req.user.tenantId, points: totalBonusPointsUsed + loyaltyPayment.loyaltyPointsUsed });
     let bonusUnlocked = null;
     const order = await tx.order.create({
       data: {
@@ -1625,7 +1682,11 @@ const createOrder = async (req, res) => {
         customerId: customer?.id,
         createdById: req.user.id,
         status: "PAID",
-        subtotal: total,
+        subtotal: roundMoney(saleSnapshot.total),
+        discountAmount: discount.discountAmount,
+        discountReason: discount.discountReason,
+        loyaltyPointsUsed: loyaltyPayment.loyaltyPointsUsed,
+        loyaltyAmount: loyaltyPayment.loyaltyAmount,
         tax: 0,
         total,
       },
@@ -1715,12 +1776,6 @@ const createOrder = async (req, res) => {
     }
 
     if (customer?.id && totalBonusPointsUsed > 0) {
-      await tx.customer.update({
-        where: { id: customer.id },
-        data: {
-          points: { decrement: totalBonusPointsUsed },
-        },
-      });
 
       const giftedBonusItems = saleSnapshot.orderItems.filter(
         (item) => item.isGift && item.giftReasonType === "BONUS_POINTS" && item.giftBonusPointsUsed > 0,
@@ -1740,6 +1795,13 @@ const createOrder = async (req, res) => {
       }
     }
 
+    if (loyaltyPayment.loyaltyPointsUsed > 0) {
+      await tx.bonusRecord.create({ data: {
+        tenantId: req.user.tenantId, customerId: customer.id,
+        points: -loyaltyPayment.loyaltyPointsUsed,
+        reason: `Paiement en points de fidélité - vente ${order.id} (${loyaltyPayment.loyaltyAmount} ${primaryCurrencyCode})`,
+      } });
+    }
     if (customer?.id && loyaltyPoints > 0) {
       const amountEquivalent = Number(activeBonusProgram?.pointValueAmount || 0) * loyaltyPoints;
       let currentPeriodPoints = null;

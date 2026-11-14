@@ -189,10 +189,11 @@ const SaleEditModal = ({
     [saleItems],
   );
 
-  const recalculatedTotal = useMemo(
+  const recalculatedSubtotal = useMemo(
     () =>
       normalizedItems.reduce((sum, item) => {
         const product = productMap.get(item.productId);
+        if (item.isGift) return sum;
         if (!product) return sum;
         return (
           sum +
@@ -205,6 +206,10 @@ const SaleEditModal = ({
       }, 0),
     [currencySettings, normalizedItems, productMap],
   );
+
+  const preservedDiscount = convertToPrimaryAmount(Number(sale?.discountAmount || 0), sale?.currencyCode, currencySettings);
+  const preservedLoyaltyAmount = convertToPrimaryAmount(Number(sale?.loyaltyAmount || 0), sale?.currencyCode, currencySettings);
+  const recalculatedTotal = Math.round((recalculatedSubtotal - preservedDiscount - preservedLoyaltyAmount) * 100) / 100;
 
   const numericAmount = Number.parseFloat(String(amountReceived || "").replace(",", "."));
   const safeNumericAmount = Number.isFinite(numericAmount) ? numericAmount : 0;
@@ -433,6 +438,8 @@ const SaleEditModal = ({
         </label>
 
         <div className="rounded-xl border border-border bg-surface/70 p-3 text-sm text-text-secondary">
+          {preservedDiscount > 0 && <p className="mb-2">Réduction conservée : {formatPrimaryAmount(preservedDiscount, currencySettings)} — {sale?.discountReason}</p>}
+          {preservedLoyaltyAmount > 0 && <p className="mb-2">Paiement en points conservé : {sale?.loyaltyPointsUsed} points — {formatPrimaryAmount(preservedLoyaltyAmount, currencySettings)}</p>}
           <div className="flex items-center justify-between gap-4">
             <span>Total recalcule</span>
             <span className="font-semibold text-text-primary">

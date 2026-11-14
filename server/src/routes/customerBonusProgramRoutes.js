@@ -5,7 +5,7 @@ const controller = require("../controllers/customerBonusProgramController");
 
 const router = express.Router();
 
-router.get("/current", auth, requirePermission("settings.read"), controller.getCurrentProgram);
+router.get("/current", auth, requirePermission("settings.read", "sales.create"), controller.getCurrentProgram);
 router.get("/", auth, requirePermission("settings.read"), controller.listPrograms);
 router.get("/:id", auth, requirePermission("settings.read"), controller.getProgram);
 router.post("/", auth, requirePermission("settings.create"), controller.createProgram);
