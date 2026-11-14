@@ -105,9 +105,9 @@ const getCustomer = async (req, res) => {
     where: { id, tenantId: req.user.tenantId },
     include: {
       orders: {
-        select: { createdAt: true },
+        where: { tenantId: req.user.tenantId },
+        include: { items: { include: { product: { select: { name: true } } } } },
         orderBy: { createdAt: "desc" },
-        take: 1,
       },
     },
   });
@@ -169,6 +169,7 @@ const updateCustomer = async (req, res) => {
     city,
     country,
     points,
+    isFavorite,
   } = req.body || {};
 
   const existing = await prisma.customer.findFirst({
@@ -176,6 +177,19 @@ const updateCustomer = async (req, res) => {
   });
   if (!existing) {
     return res.status(404).json({ message: "Customer not found." });
+  }
+
+  if (isFavorite !== undefined && typeof isFavorite !== "boolean") {
+    return res.status(400).json({ message: "isFavorite doit être un booléen." });
+  }
+  const merged = { ...existing, ...req.body };
+  const changingIdentity = ["firstName", "lastName", "phone", "email"].some(
+    (key) => Object.prototype.hasOwnProperty.call(req.body || {}, key)
+  );
+  const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
+  if (changingIdentity && (!nonEmpty(merged.firstName) || !nonEmpty(merged.lastName) ||
+      (!nonEmpty(merged.phone) && !nonEmpty(merged.email)))) {
+    return res.status(400).json({ message: "Le prénom, le nom et un téléphone ou email sont requis." });
   }
 
   const updated = await prisma.customer.update({
@@ -191,6 +205,7 @@ const updateCustomer = async (req, res) => {
       city,
       country,
       points: points === undefined ? undefined : Number(points),
+      isFavorite,
     },
   });
 

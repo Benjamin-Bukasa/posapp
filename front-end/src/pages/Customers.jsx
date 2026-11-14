@@ -3,7 +3,7 @@ import {
   Crown,
   EllipsisVertical,
   Eye,
-  MessageCircle,
+  Pencil,
   Plus,
   Star,
   Users,
@@ -14,9 +14,10 @@ import DropdownAction from "../components/ui/dropdownAction";
 import Badge from "../components/ui/badge";
 import StatCard from "../components/ui/statCard";
 import CustomerCreateModal from "../components/ui/customerCreateModal";
+import CustomerDetailsModal from "../components/ui/customerDetailsModal";
 import useAuthStore from "../stores/authStore";
 import useToastStore from "../stores/toastStore";
-import { apiGet, apiGetBlob, apiPost, buildQuery } from "../services/apiClient";
+import { apiGet, apiGetBlob, apiPost, apiPatch, buildQuery } from "../services/apiClient";
 import { formatDate } from "../utils/formatters";
 import { getMonthRange, percentChange } from "../utils/metrics";
 import { shouldSkipPermissionToast } from "../utils/permissionErrors";
@@ -69,6 +70,11 @@ function Customers() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favoritePending, setFavoritePending] = useState(null);
+  const canUpdateCustomer = hasAnyPermission(user, ["customers.update"]);
   const canCreateCustomer = hasAnyPermission(user, ["customers.create"]);
 
   useEffect(() => {
@@ -107,6 +113,7 @@ function Customers() {
         const points = Number(customer.points || 0);
         return {
           id: customer.id,
+          isFavorite: customer.isFavorite === true,
           name: [customer.firstName, customer.lastName]
             .filter(Boolean)
             .join(" "),
@@ -123,6 +130,7 @@ function Customers() {
 
   const filteredCustomers = useMemo(() => {
     let results = [...rows];
+    if (favoritesOnly) results = results.filter((row) => row.isFavorite);
 
     const keyword = search.trim().toLowerCase();
     if (keyword) {
@@ -175,7 +183,7 @@ function Customers() {
     }
 
     return results;
-  }, [rows, search, filterValues, sortValues]);
+  }, [rows, search, filterValues, sortValues, favoritesOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -292,7 +300,9 @@ function Customers() {
 
   const columns = useMemo(
     () => [
-      { header: "Client", accessor: "name" },
+      { header: "Client", accessor: "name", render: (row) => (
+        <span className="inline-flex items-center gap-2">{row.isFavorite && <Star size={16} className="fill-amber-400 text-amber-500" aria-label="Client favori" />}{row.name}</span>
+      ) },
       { header: "Telephone", accessor: "phone" },
       { header: "Email", accessor: "email" },
       { header: "Points", accessor: "score" },
@@ -342,10 +352,23 @@ function Customers() {
     }
   };
 
-  const actionItems = [
-    { id: "view", label: "Voir", icon: Eye },
-    { id: "message", label: "Envoyer un message", icon: MessageCircle },
-  ];
+  const handleAction = async (item, row) => {
+    const customer = customers.find((entry) => entry.id === row.id);
+    if (!customer) return;
+    if (item.id === "view" || item.id === "edit") {
+      setEditing(item.id === "edit");
+      setSelectedCustomer(customer);
+      return;
+    }
+    if (item.id !== "favorite" || favoritePending || !canUpdateCustomer) return;
+    setFavoritePending(row.id);
+    try {
+      const updated = await apiPatch(`/api/customers/${row.id}`, { isFavorite: !customer.isFavorite });
+      setCustomers((prev) => prev.map((entry) => entry.id === row.id ? { ...entry, ...updated } : entry));
+    } catch (error) {
+      showToast({ title: "Erreur", message: error.message || "Impossible de modifier le favori.", variant: "danger" });
+    } finally { setFavoritePending(null); }
+  };
 
   return (
     <section className="w-full h-full flex flex-col gap-4 p-4">
@@ -374,6 +397,10 @@ function Customers() {
         ))}
       </div>
 
+      <label className="flex items-center gap-2 text-sm text-text-primary">
+        <input type="checkbox" checked={favoritesOnly} onChange={(event) => { setFavoritesOnly(event.target.checked); setPage(1); }} />
+        Afficher uniquement les favoris
+      </label>
       <DataTable
         title="Liste des clients"
         description="Tous les clients enregistres"
@@ -382,10 +409,17 @@ function Customers() {
         emptyMessage={loading ? "Chargement..." : "Aucune donnee"}
         enableSelection={false}
         actionsHeader="Action"
-        renderActions={() => (
+        renderActions={(row) => (
           <DropdownAction
             label={<EllipsisVertical size={18} strokeWidth={1.5} />}
-            items={actionItems}
+            items={[
+              { id: "view", label: "Voir", icon: Eye },
+              ...(canUpdateCustomer ? [
+                { id: "edit", label: "Modifier", icon: Pencil },
+                { id: "favorite", label: row.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris", icon: Star, disabled: Boolean(favoritePending) },
+              ] : []),
+            ]}
+            onSelect={(item) => handleAction(item, row)}
             buttonClassName="rounded-lg bg-transparent p-1 text-text-primary hover:bg-header"
           />
         )}
@@ -431,6 +465,18 @@ function Customers() {
         tableMaxHeightClass="max-h-[46vh]"
       />
 
+      {selectedCustomer && <CustomerDetailsModal
+        key={`${selectedCustomer.id}-${editing}`}
+        customer={selectedCustomer}
+        editing={editing}
+        onClose={() => setSelectedCustomer(null)}
+        onSave={async (payload) => {
+          const updated = await apiPatch(`/api/customers/${selectedCustomer.id}`, payload);
+          setCustomers((prev) => prev.map((entry) => entry.id === updated.id ? { ...entry, ...updated } : entry));
+          setSelectedCustomer(null);
+          showToast({ title: "Client modifié", message: "Les informations du client ont été enregistrées.", variant: "success" });
+        }}
+      />}
       <CustomerCreateModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}

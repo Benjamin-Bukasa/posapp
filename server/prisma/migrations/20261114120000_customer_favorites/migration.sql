@@ -1,0 +1,1 @@
+ALTER TABLE "customers" ADD COLUMN "isFavorite" BOOLEAN NOT NULL DEFAULT false;

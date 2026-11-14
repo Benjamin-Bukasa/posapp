@@ -490,6 +490,7 @@ model Product {
 }
 
 model Customer {
+  isFavorite Boolean @default(false)
   id        String   @id @default(cuid())
   tenantId  String
   code      String?
