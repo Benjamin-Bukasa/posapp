@@ -1,0 +1,222 @@
+import { serviceGroup } from "./restaurant.js";
+import { convertToPrimaryAmount, formatPrimaryAmount } from "./currency.js";
+import buildEscPosReceipt from "./escposReceipt.js";
+export const COURSES = Object.freeze({
+  ENTREE: "Entrée",
+  PLAT: "Consistant",
+  DESSERT: "Dessert",
+  BOISSON: "Boissons",
+});
+export const STAGES = Object.freeze({
+  WAITING: "À suivre",
+  SENT: "En préparation",
+  SERVED: "Servi",
+});
+const normalizeDestination = (url, printer) => {
+  const parsed = new URL(url);
+  if (!["http:", "https:"].includes(parsed.protocol))
+    throw new Error("Adresse du service d’impression invalide.");
+  const host = ["localhost", "127.0.0.1", "[::1]"].includes(
+    parsed.hostname.toLowerCase(),
+  )
+    ? "loopback"
+    : parsed.hostname.toLowerCase();
+  return `${parsed.protocol}//${host}:${parsed.port}${parsed.pathname.replace(/\/$/, "")}|${printer.trim().toLowerCase()}`;
+};
+export const printerTarget = (settings, destination) => {
+  if (!["KITCHEN", "CASH"].includes(destination))
+    throw new Error("Destination d’impression inconnue.");
+  const prefix = destination === "KITCHEN" ? "kitchen" : "cash";
+  const url = settings[`${prefix}Url`]?.trim();
+  const printer = settings[`${prefix}Printer`]?.trim();
+  if (!url || !printer)
+    throw new Error(
+      `Configurez explicitement l’imprimante ${destination === "KITCHEN" ? "de cuisine" : "de caisse"}. Aucun ticket n’est envoyé à l’imprimante par défaut.`,
+    );
+  normalizeDestination(url, printer);
+  if (
+    settings.kitchenPrinter &&
+    settings.cashPrinter &&
+    normalizeDestination(settings.kitchenUrl, settings.kitchenPrinter) ===
+      normalizeDestination(settings.cashUrl, settings.cashPrinter)
+  )
+    throw new Error(
+      "La cuisine et la caisse doivent utiliser deux imprimantes distinctes.",
+    );
+  return { url: url.replace(/\/$/, ""), printer };
+};
+const ascii = (text) =>
+  String(text ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E\n]/g, " ");
+const line = (item) =>
+  `${item.quantity} x ${item.product}${item.note ? `\n   NOTE: ${item.note}` : ""}`;
+export const buildRestaurantSlip = (job, receiptSettings = {}) => {
+  const data = job.payload;
+  if (job.destination === "CASH" && data.kind === "RECEIPT") {
+    const receipt = buildEscPosReceipt({
+      order: data.sale,
+      amountReceived: data.amountReceived,
+      businessName: data.sale?.store?.name || "Lili",
+      receiptSettings,
+    });
+    const title = new TextEncoder().encode(
+      ascii(`FACTURE REGLEE
+${data.name} - ${data.mode}
+`),
+    );
+    return new Uint8Array([27, 64, 27, 97, 1, ...title, 27, 97, 0, ...receipt]);
+  }
+  if (job.destination === "CASH" && data.kind === "BILL_VOID")
+    return new Uint8Array([
+      27,
+      64,
+      ...new TextEncoder().encode(
+        ascii(
+          "ANNULATION ADDITION NON REGLEE\n" +
+            data.name +
+            "\nMotif: " +
+            data.reason +
+            "\nCommande ouverte pour correction\n\n\n",
+        ),
+      ),
+      29,
+      86,
+      0,
+    ]);
+  let text = `${job.destination === "KITCHEN" ? "BON CUISINE" : "ADDITION NON REGLEE"}\n${data.name} - ${data.mode}\nCommande ${String(data.orderId).slice(-8)} / v${data.revision}\n${new Date(data.createdAt).toLocaleString("fr-FR")}\n--------------------------------\n`;
+  if (data.covers) text += "COUVERTS: " + data.covers + "\n";
+  if (job.destination === "KITCHEN") {
+    const titles = {
+      ORDER: "NOUVELLE COMMANDE",
+      STATE: "COMMANDE A JOUR - REMPLACE LES BONS EN ATTENTE",
+      COURSE: "LANCER LA SUITE",
+      CHANGE: "MODIFICATION - REMPLACE LE BON PRECEDENT",
+      CANCEL: "ANNULATION - NE PAS PREPARER",
+    };
+    text += `${titles[data.kind] || data.kind}\n`;
+    if (["TRANSFER", "SPLIT"].includes(data.kind)) {
+      text += "TRANSFERT / PARTAGE - NE PAS REPREPARER\n";
+      if (data.from) text += "Depuis: " + data.from.name + "\n";
+      for (const move of data.moves || []) {
+        text += "Vers: " + move.to.name + "\n";
+        for (const item of move.items) text += line(item) + "\n";
+      }
+      for (const item of data.movedItems || []) text += line(item) + "\n";
+    }
+    if (data.reason) text += `Motif: ${data.reason}\n`;
+    if (data.kind === "CHANGE") {
+      for (const old of data.previousItems || []) {
+        const current = data.items.find((item) => item.lineId === old.lineId);
+        if (
+          !current ||
+          current.quantity !== old.quantity ||
+          current.productId !== old.productId ||
+          current.course !== old.course ||
+          serviceGroup(current) !== serviceGroup(old) ||
+          current.note !== old.note
+        )
+          text += `RETIRER/REMPLACER: ${line(old)} (${COURSES[old.course]})\n`;
+      }
+      text += "COMMANDE A JOUR:\n";
+    }
+    const groups = [...new Set((data.items || []).map(serviceGroup))].sort(
+      (a, b) => a - b,
+    );
+    for (const group of groups) {
+      const items = (data.items || []).filter(
+        (item) =>
+          serviceGroup(item) === group &&
+          (data.kind !== "COURSE" ||
+            data.releasedLineIds?.includes(item.lineId)),
+      );
+      if (!items.length) continue;
+      text +=
+        group === 0
+          ? "\nPREMIER SERVICE\n"
+          : "\n--- A SUIVRE " + group + " ---\n";
+      for (const item of items)
+        text += `${data.kind === "CANCEL" ? "ANNULE" : STAGES[item.stage]?.toUpperCase() || "A SUIVRE"} | ${line(item)}\n`;
+    }
+  } else {
+    if (data.kind !== "BILL") throw new Error("Document caisse inconnu.");
+    let total = 0;
+    for (const item of data.items || []) {
+      const amount = item.isGift
+        ? 0
+        : convertToPrimaryAmount(
+            item.unitPrice,
+            item.currencyCode,
+            data.currencySettings,
+          ) * item.quantity;
+      total += amount;
+      text += `${line(item)}${item.isGift ? " - OFFERT" : ""}\n  ${formatPrimaryAmount(amount, data.currencySettings)}\n`;
+    }
+    if (Number(data.discountAmount || 0) > 0)
+      text +=
+        "REDUCTION: " +
+        formatPrimaryAmount(data.discountAmount, data.currencySettings) +
+        "\nMotif: " +
+        data.discountReason +
+        "\n";
+    text += `--------------------------------\nTOTAL: ${formatPrimaryAmount(Math.max(0, total - Number(data.discountAmount || 0)), data.currencySettings)}\nA REGLER EN CAISSE\n`;
+  }
+  return new Uint8Array([
+    27,
+    64,
+    ...new TextEncoder().encode(ascii(text) + "\n\n\n"),
+    29,
+    86,
+    0,
+  ]);
+};
+export const ticketSignature = (ticket) =>
+  JSON.stringify({
+    name: ticket.name,
+    mode: ticket.mode,
+    tableId: ticket.tableId || null,
+    covers: Number(ticket.covers || 0),
+    discountAmount: Number(ticket.discountAmount || 0),
+    discountReason: ticket.discountReason || "",
+    items: ticket.items.map((item) => ({
+      lineId: item.lineId,
+      productId: item.id,
+      quantity: item.cartQty,
+      course: item.course || "PLAT",
+      serviceGroup: serviceGroup(item),
+      note: item.note || "",
+      isGift: Boolean(item.isGift),
+      giftReasonNote: item.giftReasonNote || "",
+    })),
+  });
+export const serverTicket = (order, products = []) => {
+  const ticket = {
+    ...order,
+    serverId: order.id,
+    items: order.items.map((item) => {
+      const product = products.find((product) => product.id === item.productId);
+      return {
+        ...product,
+        id: item.productId,
+        lineId: item.lineId,
+        product: item.product,
+        cartQty: item.quantity,
+        price: item.unitPrice,
+        currencyCode: item.currencyCode,
+        imageUrl: product?.imageUrl || item.imageUrl,
+        quantity: product?.quantity ?? 999,
+        hasTechnicalSheet: product?.hasTechnicalSheet ?? true,
+        course: item.course,
+        serviceGroup: serviceGroup(item),
+        note: item.note,
+        stage: item.stage,
+        isGift: Boolean(item.isGift),
+        giftReasonType: item.isGift ? "MANUAL" : null,
+        giftReasonNote: item.giftReasonNote || "",
+      };
+    }),
+  };
+  ticket.savedSignature = ticketSignature(ticket);
+  return ticket;
+};
