@@ -13,6 +13,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import InventoryCategoryFilter from "../components/ui/InventoryCategoryFilter";
 import AdminDataTable from "../components/ui/AdminDataTable";
 import ConfirmModal from "../components/ui/ConfirmModal";
+import LotExpiryEditor from "../components/ui/LotExpiryEditor";
 import DropdownAction from "../components/ui/dropdownAction";
 import ImportXlsxModal from "../components/ui/ImportXlsxModal";
 import { ApiError, requestBlob, requestFormData, requestJson } from "../api/client";
@@ -302,6 +303,12 @@ const AdminResourcePage = () => {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const showToast = useToastStore((state) => state.showToast);
+  const [expiryLots, setExpiryLots] = useState(null);
+  const [selectedLotRows, setSelectedLotRows] = useState([]);
+  const [loadingAllLots, setLoadingAllLots] = useState(false);
+  const onLotSelectionChange = useCallback((next) => setSelectedLotRows((previous) =>
+    previous.length === next.length && previous.every((row, index) => row === next[index]) ? previous : next
+  ), []);
   const [selectedLot, setSelectedLot] = useState(null);
   useEffect(() => () => useLotAlertStore.getState().setViewing(false), [currentRoute.path]);
   const [rows, setRows] = useState(resource?.staticRows || []);
@@ -1329,6 +1336,10 @@ const AdminResourcePage = () => {
         onClick: () => setSelectedLot(row),
       });
 
+      if (currentRoute.path === "/lots-peremptions" && hasAnyPermission(user, ["inventory.update"])) items.push({
+        id: `lot-expiry:${row.id}`, label: "Modifier la date d’expiration", icon: Pencil,
+        onClick: () => setExpiryLots([row]),
+      });
       const pushActionItem = (item, { prioritize = false } = {}) => {
         if (prioritize) {
           items.push(item);
@@ -1598,10 +1609,34 @@ const AdminResourcePage = () => {
             ? (nextSelectedRows) => openBulkDeleteConfirm(nextSelectedRows)
             : undefined
         }
+        onSelectionChange={currentRoute.path === "/lots-peremptions" ? onLotSelectionChange : undefined}
+        toolbarSlot={currentRoute.path === "/lots-peremptions" && hasAnyPermission(user, ["inventory.update"]) ? (
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded-lg border border-border px-3 py-2 text-sm" disabled={!selectedLotRows.length || loadingAllLots} onClick={() => setExpiryLots(selectedLotRows)}>Modifier l’expiration ({selectedLotRows.length} sélectionné(s))</button>
+            <button className="rounded-lg border border-border px-3 py-2 text-sm" disabled={loading || loadingAllLots} onClick={async () => {
+              if (loadingAllLots) return;
+              setLoadingAllLots(true);
+              try {
+                const result = await requestJson(resource.endpoint, {token:accessToken,query:{...buildQuery({includePagination:false}),paginate:false}});
+                const all = toRows(result).rows;
+                if (!all.length) throw new Error("Aucun lot ne correspond aux filtres.");
+                if (all.length > 2000) throw new Error("Limitez les filtres à 2000 lots maximum par modification.");
+                setExpiryLots(all);
+              } catch (error) { showToast({title:"Modification des lots",message:error.message,variant:"danger"}); }
+              finally {setLoadingAllLots(false);}
+            }}>{loadingAllLots ? "Chargement…" : "Modifier tous les lots filtrés"}</button>
+          </div>
+        ) : null}
         renderActions={renderActions}
         actionsHeader="Actions"
       />
 
+      {expiryLots && <LotExpiryEditor lots={expiryLots} token={accessToken} onClose={() => setExpiryLots(null)} onSaved={(result) => {
+        setExpiryLots(null);
+        setSelectedLotRows([]);
+        setRefreshTick((value) => value + 1);
+        showToast({title:"Dates d’expiration corrigées",message:`${result.updated} lot(s) modifié(s).`,variant:"success"});
+      }} />}
       <ImportXlsxModal
         isOpen={isImportOpen}
         title={activeImportConfig?.modalTitle || resource?.importConfig?.modalTitle}

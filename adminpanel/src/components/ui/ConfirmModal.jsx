@@ -10,6 +10,7 @@ const ConfirmModal = ({
   onConfirm,
   onCancel,
   loading = false,
+  loadingLabel = "Suppression...",
   confirmTone = "danger",
   children,
 }) => {
@@ -85,7 +86,7 @@ const ConfirmModal = ({
             disabled={loading}
             className={`w-full rounded-lg px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${confirmClassName}`}
           >
-            {loading ? "Suppression..." : confirmLabel}
+            {loading ? loadingLabel : confirmLabel}
           </button>
         </div>
       </div>

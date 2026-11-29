@@ -363,7 +363,21 @@ const updateMinLevel = async (req, res) => {
   return res.json(updated);
 };
 
+const updateLotExpiryDates = async (req, res) => {
+  try {
+    await ensureInventoryLotTables();
+    const result = await require("../services/inventoryLotExpiryService").updateLotExpiryDates(prisma, req.user, req.body || {}, isSeller(req.user));
+    emitLotExpiryNotifications(req.user.tenantId).catch((error) => console.error("[LOT_ALERT]", error.message));
+    return res.json(result);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({message:error.message});
+    console.error("[LOT_EXPIRY_UPDATE]", error.message);
+    return res.status(500).json({message:"Impossible de modifier les dates d’expiration."});
+  }
+};
+
 module.exports = {
+  updateLotExpiryDates,
   listInventory,
   adjustInventory,
   updateMinLevel,

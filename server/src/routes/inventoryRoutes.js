@@ -112,4 +112,6 @@ router.patch(
   inventoryController.updateMinLevel
 );
 
+router.patch("/lots/expiry-dates", auth, requirePermission("inventory.update"), inventoryController.updateLotExpiryDates);
+
 module.exports = router;
