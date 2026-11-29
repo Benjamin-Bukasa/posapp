@@ -1,12 +1,18 @@
 export const COLOR_OPTIONS = [
   { value: "green", label: "Vert" },
+  { value: "beige", label: "Beige" },
+  { value: "palePink", label: "Rose pâle" },
+  { value: "paleGreen", label: "Vert pâle" },
   { value: "blue", label: "Bleu" },
   { value: "red", label: "Rouge" },
   { value: "orange", label: "Orange" },
-  { value: "purple", label: "Purple" },
+  { value: "purple", label: "Violet" },
 ];
 
 export const COLOR_PRESETS = {
+  paleGreen: {primary: '40 83 59', secondary: '57 119 80', accent: '221 241 224', header: '185 220 193', darkBackground: '22 23 25', darkSurface: '30 32 35', darkBorder: '80 84 90', success: '22 163 74', warning: '217 119 6', danger: '220 38 38'},
+  palePink: {primary: '115 47 76', secondary: '166 67 109', accent: '252 225 235', header: '245 195 214', darkBackground: '22 23 25', darkSurface: '30 32 35', darkBorder: '80 84 90', success: '22 163 74', warning: '217 119 6', danger: '220 38 38'},
+  beige: {primary: '92 69 46', secondary: '132 98 64', accent: '239 225 201', header: '225 205 177', darkBackground: '22 23 25', darkSurface: '30 32 35', darkBorder: '80 84 90', success: '22 163 74', warning: '217 119 6', danger: '220 38 38'},
   green: {
     primary: "0 46 49",
     secondary: "29 71 63",

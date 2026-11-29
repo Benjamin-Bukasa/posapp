@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LockKeyhole, Printer } from "lucide-react";
 import CashSessionModal from "./cashSessionModal";
 import { apiGet, apiPost } from "../../services/apiClient";
 import { hasAnyPermission } from "../../utils/permissions";
@@ -83,17 +84,15 @@ export default function RestaurantClosureControl({
     }
   };
   return (
-    <div className="cash-notice">
+    <div className="flex shrink-0 items-center gap-2">
       {session && hasAnyPermission(user, ["cash_sessions.close"]) && (
-        <button disabled={busy} onClick={() => setOpen(true)}>
-          Clôturer la caisse
+        <button type="button" className="icon-button" title="Clôturer la caisse" aria-label="Clôturer la caisse" disabled={busy} onClick={() => setOpen(true)}>
+          <LockKeyhole size={19} aria-hidden="true" />
         </button>
       )}
       {last && canPrint && (
-        <button disabled={busy} onClick={retry}>
-          {last.printed
-            ? "Duplicata de clôture"
-            : "Imprimer la clôture en attente"}
+        <button type="button" className="icon-button" title={last.printed ? "Duplicata de clôture" : "Imprimer la clôture en attente"} aria-label={last.printed ? "Duplicata de clôture" : "Imprimer la clôture en attente"} disabled={busy} onClick={retry}>
+          <Printer size={19} aria-hidden="true" />
         </button>
       )}
       <CashSessionModal

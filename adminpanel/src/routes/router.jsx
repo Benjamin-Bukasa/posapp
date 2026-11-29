@@ -352,8 +352,6 @@ export const sidebarSections = [
     title: "Exploitation",
     items: [
       dashboardMeta,
-      leaf({id:"restaurant-settings",name:"Service restaurant",path:"/restaurant/settings",link:"restaurant-settings",icon:Store,summary:"Options, activités et validations responsables",sectionLabel:"Exploitation",requiredPermissions:["restaurant.configure"]}),
-      leaf({id:"restaurant-tables",name:"Tables restaurant",path:"/restaurant/tables",link:"restaurant-tables",icon:Store,summary:"Numeros de table proposes aux caissiers",sectionLabel:"Exploitation",requiredPermissions:["restaurant.manage_tables"]}),
       {
         id: "commande",
         name: "Commande",
@@ -568,6 +566,39 @@ export const sidebarSections = [
     id: "configurations",
     title: "Configurations",
     items: [
+      {
+        id: "autres-services",
+        name: "Autres services",
+        path: "/configurations/autres-services",
+        link: "autres-services",
+        icon: Store,
+        children: [
+          leaf({
+            id: "restaurant-settings",
+            name: "Service restaurant",
+            path: "/restaurant/settings",
+            link: "restaurant-settings",
+            icon: Store,
+            summary: "Options, activités et validations responsables",
+            sectionLabel: "Configurations",
+            parentLabel: "Autres services",
+            parentPath: "/configurations/autres-services",
+            requiredPermissions: ["restaurant.configure"],
+          }),
+          leaf({
+            id: "restaurant-tables",
+            name: "Tables restaurant",
+            path: "/restaurant/tables",
+            link: "restaurant-tables",
+            icon: Store,
+            summary: "Numéros de table proposés aux caissiers",
+            sectionLabel: "Configurations",
+            parentLabel: "Autres services",
+            parentPath: "/configurations/autres-services",
+            requiredPermissions: ["restaurant.manage_tables"],
+          }),
+        ],
+      },
       {
         id: "articles",
         name: "Articles",

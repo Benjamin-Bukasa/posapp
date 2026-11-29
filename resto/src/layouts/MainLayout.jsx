@@ -17,22 +17,23 @@ import { canAccessPath } from "../utils/routePermissions";
 import "../resto.css";
 
 const links = [
-  {to:"/kitchen",label:"Cuisine",icon:UtensilsCrossed},{to:"/shift-report",label:"Rapport de service",icon:Wallet},
   { to: "/counter", label: "Menu", icon: LayoutGrid },
   {
     to: "/counter?view=tables",
-    label: "Tables & tickets",
+    label: "Table et ticket",
     icon: Armchair,
     tables: true,
   },
   {
     to: "/counter?view=orders",
-    label: "Commandes",
+    label: "Commande",
     icon: ReceiptText,
     orders: true,
   },
-  { to: "/operations/livraisons", label: "Livraisons", icon: Truck },
-  { to: "/sales", label: "Caisse & ventes", icon: Wallet },
+  { to: "/kitchen", label: "Cuisine", icon: UtensilsCrossed },
+  { to: "/sales", label: "Caisse et vente", icon: Wallet },
+  { to: "/operations/livraisons", label: "Livraison", icon: Truck },
+  { to: "/shift-report", label: "Rapport de service", icon: Wallet },
   { to: "/settings", label: "Paramètres", icon: Settings },
 ];
 

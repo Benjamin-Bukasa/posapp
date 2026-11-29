@@ -1092,7 +1092,7 @@ const updateMyPreferences = async (req, res) => {
   const body = req.body || {};
   const allowedThemes = new Set(["light", "dark"]);
   const allowedPrinterModes = new Set(["browser", "local_service"]);
-  const allowedColors = new Set(["blue", "red", "orange", "green", "purple"]);
+  const allowedColors = new Set(["blue", "red", "orange", "green", "purple", "beige", "palePink", "paleGreen"]);
 
   const preferences = {
     theme: allowedThemes.has(String(body.theme || "").trim())

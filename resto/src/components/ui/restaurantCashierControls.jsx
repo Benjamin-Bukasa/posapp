@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import Modal from "./modal";
 import { canRestaurant } from "../../utils/restaurantPermissions";
 import { ticketSignature } from "../../utils/restaurantService";
@@ -13,6 +14,7 @@ export default function RestaurantCashierControls({
   patchTicket,
   service,
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [action, setAction] = useState(null),
     [reason, setReason] = useState(""),
     [error, setError] = useState("");
@@ -77,7 +79,28 @@ export default function RestaurantCashierControls({
     }
   };
   return (
-    <div className="restaurant-cashier-controls">
+    <>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Options de la commande"
+        title="Options de la commande"
+        aria-haspopup="dialog"
+        disabled={!ticket || busy}
+        onClick={() => setMenuOpen(true)}
+      >
+        <SlidersHorizontal size={17} aria-hidden="true" />
+      </button>
+      <Modal
+        isOpen={menuOpen && !action}
+        title="Options de la commande"
+        description="Table, couverts, réduction et répartition des articles. Les modifications sont conservées sur le ticket."
+        confirmLabel="Terminer"
+        cancelButtonClassName="hidden"
+        onConfirm={() => setMenuOpen(false)}
+        onCancel={() => setMenuOpen(false)}
+        contentClassName="restaurant-cashier-controls"
+      >
       {ticket?.billState === "ISSUED" && (
         <p className="restaurant-service-error">
           Addition lancée : annulez l’addition avant toute correction.
@@ -196,6 +219,7 @@ export default function RestaurantCashierControls({
           </button>
         )}
       </div>
+      </Modal>
       <Modal
         isOpen={Boolean(action)}
         title={
@@ -298,7 +322,7 @@ export default function RestaurantCashierControls({
           </p>
         )}
       </Modal>
-    </div>
+    </>
   );
 }
 

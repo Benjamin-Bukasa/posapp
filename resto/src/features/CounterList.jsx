@@ -37,6 +37,7 @@ import RestaurantCashierControls, {
   RestaurantGiftControl,
 } from "../components/ui/restaurantCashierControls";
 import RestaurantClosureControl from "../components/ui/restaurantClosureControl";
+import RestaurantThemeControl from "../components/ui/restaurantThemeControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import useToastStore from "../stores/toastStore";
 import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
@@ -417,6 +418,15 @@ export default function CounterList() {
           >
             Imprimantes
           </button>
+        <RestaurantThemeControl />
+        <RestaurantClosureControl
+          user={user}
+          scope={scope}
+          session={cashSession}
+          currencySettings={settings}
+          receiptSettings={receiptSettings}
+          onClosed={loadSession}
+        />
         </header>
         <div className="restaurant-sync-banner" role="status">
           {service.online
@@ -525,14 +535,7 @@ export default function CounterList() {
             )}
           </div>
         )}
-        <RestaurantClosureControl
-          user={user}
-          scope={scope}
-          session={cashSession}
-          currencySettings={settings}
-          receiptSettings={receiptSettings}
-          onClosed={loadSession}
-        />
+
         <div className="menu-results-header">
           <span>
             {category?.name || "Votre menu"}{" "}
@@ -739,6 +742,16 @@ export default function CounterList() {
           >
             <Pencil size={17} />
           </button>
+        <RestaurantCashierControls
+          ticket={ticket}
+          tables={tables}
+          tickets={workspace?.tickets || []}
+          user={user}
+          editable={editable}
+          busy={service.busy || paymentOpen}
+          patchTicket={patchTicket}
+          service={service}
+        />
           <button
             className="mobile-close icon-button"
             onClick={() => setMobileCartOpen(false)}
@@ -771,16 +784,7 @@ export default function CounterList() {
             </button>
           ))}
         </div>
-        <RestaurantCashierControls
-          ticket={ticket}
-          tables={tables}
-          tickets={workspace?.tickets || []}
-          user={user}
-          editable={editable}
-          busy={service.busy || paymentOpen}
-          patchTicket={patchTicket}
-          service={service}
-        />
+
         <RestaurantServicePanel
           ticket={ticket}
           service={service}
