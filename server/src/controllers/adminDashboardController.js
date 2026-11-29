@@ -365,6 +365,7 @@ const getAdminDashboard = async (req, res) => {
     summary,
     expirySummary,
     expiryAlerts: expiryAlerts.slice(0, 8),
+    expiryAlertKeys: expiryAlerts.map((item) => [item.id || item.productId, item.batchNumber || "", item.status, item.expiryDate ? new Date(item.expiryDate).toISOString() : ""].join("::")),
     currencySettings,
   });
 };

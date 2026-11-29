@@ -33,6 +33,7 @@ useAuthStore.subscribe((state, previousState) => {
 
   if (nextScope !== previousScope) {
     useRealtimeStore.getState().setPersistenceScope(nextScope);
+    stopLotAlertPolling();
   }
 
   if (state.isAuthenticated && (!previousState.isAuthenticated || state.accessToken !== previousState.accessToken)) {

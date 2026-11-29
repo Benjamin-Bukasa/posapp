@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { requestJson } from "../api/client";
 import useAuthStore from "../stores/authStore";
 export default function RestaurantSettingsPage() {
@@ -73,7 +73,7 @@ export default function RestaurantSettingsPage() {
       </h1>
       <p>
         Configuration de la boutique affectée à votre compte :{" "}
-        {user?.storeId || "aucune boutique affectée"}. Les prix des options
+        {user?.storeName || user?.store?.name || (user?.storeId ? "votre boutique" : "aucune boutique affectée")}. Les prix des options
         utilisent la devise de leur article.
       </p>
       {error && (

@@ -1,0 +1,32 @@
+﻿import test from "node:test";
+import assert from "node:assert/strict";
+import useLotAlertStore from "./lotAlertStore.js";
+const storage = new Map();
+globalThis.localStorage = {getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)};
+const state = () => useLotAlertStore.getState();
+test("one summary survives polling and acknowledging survives reload, with tenant/user isolation", () => {
+  state().reset();
+  state().receive("tenant:alice", ["lot1:soon", "lot2:expired"], {expiredLots:1,expiringSoonLots:1});
+  assert.equal(state().open, true);
+  assert.equal(state().summary.expiredLots, 1);
+  state().acknowledge();
+  state().reset();
+  state().receive("tenant:alice", ["lot1:soon", "lot2:expired"], {});
+  assert.equal(state().open, false);
+  state().receive("tenant:alice", ["lot1:expired", "lot2:expired"], {});
+  assert.equal(state().open, true);
+  state().acknowledge();
+  state().receive("tenant:bob", ["lot1:expired", "lot2:expired"], {});
+  assert.equal(state().open, true);
+});
+test("consulting lots before polling acknowledges the full snapshot, including lots beyond the dashboard preview", () => {
+  state().reset();state().setViewing(true);
+  const keys=Array.from({length:20},(_,i)=>"lot"+i);
+  state().receive("tenant:carol",keys,{expiredLots:20});
+  assert.equal(state().open,false);
+  state().setViewing(false);state().reset();
+  state().receive("tenant:carol",keys,{});
+  assert.equal(state().open,false);
+  state().receive("tenant:carol",[...keys,"new-lot"],{});
+  assert.equal(state().open,true);
+});

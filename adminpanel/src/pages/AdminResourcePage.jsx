@@ -26,6 +26,7 @@ import {
 import useAuthStore from "../stores/authStore";
 import useCurrencyStore from "../stores/currencyStore";
 import useToastStore from "../stores/toastStore";
+import useLotAlertStore from "../stores/lotAlertStore";
 import { shouldSkipPermissionToast } from "../utils/permissionErrors";
 import { hasAnyPermission } from "../utils/permissions";
 import useSyncedQuerySearch from "../hooks/useSyncedQuerySearch";
@@ -301,6 +302,8 @@ const AdminResourcePage = () => {
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const showToast = useToastStore((state) => state.showToast);
+  const [selectedLot, setSelectedLot] = useState(null);
+  useEffect(() => () => useLotAlertStore.getState().setViewing(false), [currentRoute.path]);
   const [rows, setRows] = useState(resource?.staticRows || []);
   const [meta, setMeta] = useState(null);
   const [loading, setLoading] = useState(Boolean(resource?.endpoint));
@@ -491,6 +494,7 @@ const AdminResourcePage = () => {
         const { rows: nextRows, meta: nextMeta } = toRows(payload);
         setRows(resource.transformRows ? resource.transformRows(nextRows) : nextRows);
         setMeta(nextMeta);
+        if (currentRoute.path === "/lots-peremptions") useLotAlertStore.getState().setViewing(true);
       } catch (requestError) {
         if (ignore) return;
 
@@ -527,6 +531,7 @@ const AdminResourcePage = () => {
       ignore = true;
     };
   }, [
+    currentRoute.path,
     accessToken,
     buildQuery,
     canAccessPage,
@@ -1319,6 +1324,10 @@ const AdminResourcePage = () => {
       const pdfPath = canViewDetail ? tableActionConfig.pdfUrl?.(row) : null;
       const items = [];
       const secondaryItems = [];
+      if (currentRoute.path === "/lots-peremptions") items.push({
+        id: `lot-detail:${row.id}`, label: "Voir le détail du lot", icon: Eye,
+        onClick: () => setSelectedLot(row),
+      });
 
       const pushActionItem = (item, { prioritize = false } = {}) => {
         if (prioritize) {
@@ -1637,6 +1646,24 @@ const AdminResourcePage = () => {
           )
         }
       />
+
+      <ConfirmModal
+        isOpen={Boolean(selectedLot)} title="Détail du lot" confirmLabel="Fermer" cancelLabel="Retour" confirmTone="primary"
+        onCancel={() => setSelectedLot(null)} onConfirm={() => setSelectedLot(null)}
+      >
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          {[
+            ["Produit", selectedLot?.product?.name],
+            ["Code", selectedLot?.product?.sku],
+            ["Lot", selectedLot?.batchNumber || "Sans lot"],
+            ["Boutique", selectedLot?.store?.name],
+            ["Zone", selectedLot?.storageZone?.name],
+            ["Expiration", selectedLot?.expiryDate ? new Date(selectedLot.expiryDate).toLocaleDateString("fr-FR") : "Sans date"],
+            ["Statut", selectedLot?.expiryStatus === "EXPIRE" ? "Expiré" : selectedLot?.expiryStatus === "EXPIRE_BIENTOT" ? "Expire bientôt" : selectedLot?.expiryStatus],
+            ["Quantité", selectedLot?.quantity],
+          ].map(([label, value]) => <div key={label}><dt className="text-text-secondary">{label}</dt><dd className="font-medium break-words">{value ?? "—"}</dd></div>)}
+        </dl>
+      </ConfirmModal>
 
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}
