@@ -21,6 +21,7 @@ import {
   Leaf,
   ChefHat,
 } from "lucide-react";
+import { connectSocket } from "../services/socket";
 import { apiGet, apiPost, buildUrl } from "../services/apiClient";
 import { useProductsData } from "../hooks/useProductsData";
 import useAuthStore from "../stores/authStore";
@@ -224,7 +225,7 @@ export default function CounterList() {
 
   useEffect(() => {
     let active = true;
-    apiGet(
+    const loadTables = () => apiGet(
       "/api/restaurant-tables" +
         (user?.storeId ? "?storeId=" + encodeURIComponent(user.storeId) : ""),
     )
@@ -243,8 +244,14 @@ export default function CounterList() {
             variant: "danger",
           });
       });
+    loadTables();
+    const tableSocket = connectSocket();
+    tableSocket.on("restaurant:tables-changed", loadTables);
+    window.addEventListener("focus", loadTables);
     return () => {
       active = false;
+      tableSocket.off("restaurant:tables-changed", loadTables);
+      window.removeEventListener("focus", loadTables);
     };
   }, [user?.storeId, scope, showToast, update]);
   useEffect(() => {

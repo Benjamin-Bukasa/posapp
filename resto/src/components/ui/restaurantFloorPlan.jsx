@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { arrangeTables } from "../../utils/restaurantFloorLayout";
 import { serviceGroup } from "../../utils/restaurant";
 export default function RestaurantFloorPlan({ tables, tickets, onOpen }) {
   const [room, setRoom] = useState(""),
@@ -26,10 +27,11 @@ export default function RestaurantFloorPlan({ tables, tickets, onOpen }) {
           ))}
         </div>
       </header>
-      <div className="restaurant-floor-grid">
-        {tables
-          .filter((table) => !room || (table.room || "Salle") === room)
-          .map((table) => {
+      {rooms.filter(value => !room || value === room).map(roomName => (
+        <section key={roomName} className="restaurant-floor-room">
+        <h3>{roomName}</h3>
+        <div className="restaurant-floor-grid">
+        {arrangeTables(tables.filter(table => (table.room || "Salle") === roomName)).map((table) => {
             const orders = tickets.filter(
               (ticket) =>
                 ticket.tableId === table.id &&
@@ -67,14 +69,7 @@ export default function RestaurantFloorPlan({ tables, tickets, onOpen }) {
                       : "table-occupied")
                 }
                 key={table.id}
-                style={
-                  table.positionX || table.positionY
-                    ? {
-                        gridColumn: table.positionX + 1,
-                        gridRow: table.positionY + 1,
-                      }
-                    : undefined
-                }
+                style={{gridColumn:table.positionX+1,gridRow:table.positionY+1}}
                 onClick={() => onOpen(table, order)}
               >
                 <small>{table.room || "Salle"}</small>
@@ -99,6 +94,8 @@ export default function RestaurantFloorPlan({ tables, tickets, onOpen }) {
             );
           })}
       </div>
+        </section>
+      ))}
       {!tables.length && (
         <p>
           Configurez les tables dans l’admin pour préparer le plan de salle.

@@ -227,3 +227,11 @@ Le cache de l’interface est installé en production sur HTTPS ou en local sur 
 ### Vérifications
 
 Les tests permanents du serveur couvrent les règles de montants, les choix d’options, les signatures d’approbation, les versions concurrentes, les migrations, le stock consommé une fois, les pertes, les règlements partiels/mixtes, les reprises et la clôture atomique. Les tests de `resto` vérifient aussi les variantes d’articles et les tickets. Les parcours salle, cuisine, admin et coupure complète ont été contrôlés dans Edge avec des services simulés. Les imprimantes physiques restent à vérifier sur place.
+
+### Éditeur visuel du plan de salle
+
+Dans **Configurations → Autres services → Tables restaurant**, créer les tables avec leur boutique, salle, numéro et capacité, puis les placer dans l’éditeur par glisser-déposer (souris ou tactile). On peut aussi sélectionner une table puis cliquer une case, ou utiliser les flèches du clavier. Déposer sur une table échange les positions.
+
+Le plan possède 6 colonnes et jusqu’à 21 lignes par salle. Les tables inactives ne sont pas placées sur le plan. Cliquer **Enregistrer le plan** pour sauvegarder toute la salle en une transaction. Une modification simultanée par un autre utilisateur exige de recharger le plan. Les anciennes tables superposées sont réparties automatiquement dans l’éditeur ; enregistrer cette répartition pour la conserver.
+
+La caisse affiche chaque salle séparément avec les emplacements enregistrés, y compris sur mobile (défilement horizontal du plan). Un événement actualise les tables des caisses connectées ; le retour sur l’onglet les recharge aussi. Permission : `restaurant.manage_tables`. Aucune nouvelle migration nécessaire si les champs de la migration restaurant platform sont déjà appliqués.

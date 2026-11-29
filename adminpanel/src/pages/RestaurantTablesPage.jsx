@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import useToastStore from "../stores/toastStore";
+import RestaurantFloorEditor from "../components/ui/RestaurantFloorEditor";
 import { requestJson } from "../api/client";
 import useAuthStore from "../stores/authStore";
 import { hasAnyPermission } from "../utils/permissions";
 export default function RestaurantTablesPage() {
+  const showToast = useToastStore((state) => state.showToast);
   const token = useAuthStore((state) => state.accessToken),
     user = useAuthStore((state) => state.user);
   const [tables, setTables] = useState([]),
@@ -93,7 +96,9 @@ export default function RestaurantTablesPage() {
           {error}
         </p>
       )}
+      <RestaurantFloorEditor tables={tables} stores={stores} token={token} onSaved={async () => {setTables(await requestJson("/api/restaurant-tables", {token,query:{includeInactive:"true"}}));showToast({title:"Plan de salle enregistré",message:"Les positions sont disponibles sur la caisse restaurant.",variant:"success"});}} />
       <form
+        id="restaurant-table-form"
         onSubmit={save}
         className="grid gap-4 rounded-2xl border border-border bg-surface p-6 sm:grid-cols-2"
       >
@@ -152,30 +157,6 @@ export default function RestaurantTablesPage() {
             className="block w-full rounded-lg border border-border bg-background p-3"
             value={form.room || "Salle"}
             onChange={(e) => setForm({ ...form, room: e.target.value })}
-          />
-        </label>
-        <label>
-          Colonne du plan (0 à 5)
-          <input
-            type="number"
-            min="0"
-            max="5"
-            value={form.positionX || 0}
-            onChange={(e) =>
-              setForm({ ...form, positionX: Number(e.target.value) })
-            }
-          />
-        </label>
-        <label>
-          Ligne du plan (0 à 20)
-          <input
-            type="number"
-            min="0"
-            max="20"
-            value={form.positionY || 0}
-            onChange={(e) =>
-              setForm({ ...form, positionY: Number(e.target.value) })
-            }
           />
         </label>
         <label>

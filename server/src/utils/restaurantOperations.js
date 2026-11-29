@@ -142,7 +142,7 @@ const saveTable = async (user, id, body) => {
       fail("Ce numéro de table existe déjà dans cette boutique.");
     return (
       await tx.$queryRawUnsafe(
-        'INSERT INTO "restaurantTables" ("id","tenantId","storeId","number","label","capacity","isActive","room","positionX","positionY") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT ("id") DO UPDATE SET "storeId"=EXCLUDED."storeId","number"=EXCLUDED."number","label"=EXCLUDED."label","capacity"=EXCLUDED."capacity","isActive"=EXCLUDED."isActive","room"=EXCLUDED."room","positionX"=EXCLUDED."positionX","positionY"=EXCLUDED."positionY" RETURNING *',
+        'INSERT INTO "restaurantTables" ("id","tenantId","storeId","number","label","capacity","isActive","room","positionX","positionY") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT ("id") DO UPDATE SET "storeId"=EXCLUDED."storeId","number"=EXCLUDED."number","label"=EXCLUDED."label","capacity"=EXCLUDED."capacity","isActive"=EXCLUDED."isActive","room"=EXCLUDED."room","positionX"=EXCLUDED."positionX","positionY"=EXCLUDED."positionY","updatedAt"=NOW() RETURNING *',
         id || randomUUID(),
         user.tenantId,
         storeId,

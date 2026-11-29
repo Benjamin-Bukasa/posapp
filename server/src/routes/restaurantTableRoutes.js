@@ -1,4 +1,4 @@
-﻿const express = require("express");
+const express = require("express");
 const auth = require("../middlewares/auth");
 const permission = require("../middlewares/requirePermission");
 const { listTables, saveTable } = require("../utils/restaurantOperations");
@@ -29,6 +29,17 @@ router.get(
 router.post("/", permission("restaurant.manage_tables"), async (req, res) =>
   res.status(201).json(await saveTable(req.user, null, req.body || {})),
 );
+router.patch("/layout", permission("restaurant.manage_tables"), async (req, res) => {
+  try {
+    const result = await require("../services/restaurantFloorLayoutService").saveFloorLayout(prisma, req.user, req.body || {});
+    require("../socket").emitToStore(req.body.storeId, "restaurant:tables-changed", {});
+    return res.json(result);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({message:error.message});
+    console.error("[RESTAURANT_LAYOUT]",error.message);
+    return res.status(500).json({message:"Impossible d’enregistrer le plan de salle."});
+  }
+});
 router.patch("/:id", permission("restaurant.manage_tables"), async (req, res) =>
   res.json(await saveTable(req.user, req.params.id, req.body || {})),
 );

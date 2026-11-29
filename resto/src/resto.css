@@ -2122,10 +2122,7 @@
   .restaurant-floor-grid {
     grid-template-columns: repeat(2, minmax(120px, 1fr));
   }
-  .restaurant-table-card {
-    grid-column: auto !important;
-    grid-row: auto !important;
-  }
+
   .restaurant-workspace {
     padding: 16px;
   }
@@ -2133,3 +2130,187 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Compact ticket: keep the summary visible and reserve remaining height for lines. */
+.order-panel {
+  padding: 16px 16px 10px;
+  scrollbar-width: none;
+}
+.order-panel::-webkit-scrollbar,
+.order-panel .order-lines::-webkit-scrollbar {
+  display: none;
+}
+.order-panel > .order-heading {
+  margin-bottom: 10px;
+  gap: 6px;
+}
+.order-heading h2 {
+  font-size: 20px;
+}
+.order-heading > .icon-button {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+}
+.order-panel > .service-tabs {
+  margin-bottom: 10px;
+  padding: 3px;
+}
+.order-panel > .service-tabs button {
+  padding: 7px 2px;
+  min-height: 32px;
+}
+.order-panel > .restaurant-service-panel {
+  padding: 7px 9px;
+  margin-bottom: 8px;
+}
+.order-panel .restaurant-order-status {
+  margin-bottom: 5px;
+}
+.order-panel > .order-section-heading {
+  margin-bottom: 7px;
+}
+.order-panel .order-lines {
+  flex: 1 1 0;
+  min-height: 80px;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.order-panel .order-line {
+  min-height: 76px;
+  padding: 7px 6px;
+  margin-bottom: 7px;
+  gap: 7px;
+}
+.order-panel .order-line-photo {
+  height: 48px;
+  width: 48px;
+}
+.order-panel .restaurant-line-service {
+  margin-top: 3px;
+}
+.order-panel .line-quantity button {
+  width: 24px;
+  height: 24px;
+}
+.order-panel .restaurant-service-divider {
+  margin: 5px 0;
+  padding: 4px 0;
+}
+.order-panel > .order-bottom {
+  padding-top: 8px;
+}
+.order-bottom > .restaurant-command-buttons {
+  margin-top: 0;
+  margin-bottom: 8px;
+  gap: 5px;
+}
+.order-bottom > .restaurant-command-buttons > button {
+  padding: 5px 6px;
+  min-height: 30px;
+}
+.order-bottom > .order-summary {
+  padding: 9px 11px;
+  margin-bottom: 9px;
+}
+.order-summary > div {
+  margin-bottom: 5px;
+}
+.order-summary .grand-total {
+  padding-top: 8px;
+  margin-top: 7px;
+}
+.order-bottom > .payment-options {
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.order-bottom > .payment-options button {
+  gap: 4px;
+}
+.order-bottom > .payment-options button > span {
+  height: 32px;
+  border-radius: 7px;
+}
+.order-bottom > .payment-options svg {
+  width: 17px;
+  height: 17px;
+}
+.order-bottom > .checkout-button {
+  min-height: 40px;
+  padding: 9px 12px;
+}
+.order-bottom > .checkout-caption {
+  margin-top: 5px;
+}
+.order-panel .order-empty {
+  min-height: 80px;
+  padding: 8px 0;
+}
+.order-panel .order-empty > span {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 8px;
+}
+@media (max-height: 720px) {
+  .order-panel {
+    padding-top: 10px;
+  }
+  .order-panel > .order-heading {
+    margin-bottom: 7px;
+  }
+  .order-panel > .order-heading .eyebrow,
+  .order-bottom > .checkout-caption {
+    display: none;
+  }
+  .order-panel > .order-bottom {
+    padding-top: 5px;
+  }
+}
+
+/* Lock the application frame; only its content panels may scroll. */
+html:has(.resto-shell),
+body:has(.resto-shell) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.resto-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.resto-shell > .resto-sidebar {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.resto-shell > .resto-main {
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  overscroll-behavior: contain;
+}
+.resto-main.is-counter > .restaurant-pos {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.restaurant-pos > .menu-panel {
+  height: 100%;
+  min-height: 0;
+}
+.menu-panel > .menu-products {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+@media (min-width: 1100px) {
+  .resto-shell {
+    height: calc(100dvh - 40px);
+  }
+}
+
+.restaurant-floor-room { overflow-x: auto; margin-top: 18px; }
+.restaurant-floor-room > h3 { font-size: 16px; margin-bottom: 10px; }
+.restaurant-floor-room > .restaurant-floor-grid { grid-template-columns: repeat(6, minmax(130px, 1fr)); grid-auto-rows: minmax(150px, auto); overflow: visible; }
