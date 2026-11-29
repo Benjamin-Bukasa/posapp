@@ -5,7 +5,8 @@ const cashSessionController = require("../controllers/cashSessionController");
 
 const router = express.Router();
 
-router.get("/current", auth, requirePermission("cash_sessions.read"), cashSessionController.getCurrent);
+router.get("/current", auth, requirePermission("cash_sessions.read", "restaurant.read"), cashSessionController.getCurrent);
+router.get("/:id/closure-report",auth,requirePermission("restaurant.closure_print"),cashSessionController.getDetailedClosureReport);
 router.get("/", auth, requirePermission("cash_sessions.read"), cashSessionController.list);
 router.get(
   "/:id/stock-audit",

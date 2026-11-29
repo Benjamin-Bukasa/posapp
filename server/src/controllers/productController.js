@@ -1,3 +1,4 @@
+const {cashierCategoryWhere}=require("../utils/cashierCategory");
 const fs = require("fs/promises");
 const path = require("path");
 const { randomUUID } = require("crypto");
@@ -1188,10 +1189,14 @@ const listCashierArticles = async (req, res) => {
   const storeId = sellerStoreId || req.query?.storeId || null;
   const storageZoneId = req.query?.storageZoneId || null;
 
+  const activityConfig=await require('../services/restaurantConfigurationService').getConfiguration(req.user);
+  const effectiveQuery=req.query;
   const products = await prisma.product.findMany({
     where: {
       tenantId: req.user.tenantId,
       kind: "ARTICLE",
+      ...(activityConfig.allowedCategoryIds.length?{AND:[{categoryId:{in:activityConfig.allowedCategoryIds}}]}:{}),
+      ...cashierCategoryWhere(effectiveQuery,req.user.tenantId),
       isActive: true,
     },
     include: productListInclude({ includeComponents: true }),
@@ -1231,6 +1236,7 @@ const listCashierArticles = async (req, res) => {
       const minLevel = Number(availability.minLevel || 0);
       return {
         id: product.id,
+        categoryId: product.categoryId || null,
         product: product.name,
         sku: product.sku || "",
         scanCode: product.scanCode || "",

@@ -10,7 +10,8 @@
     "prisma": "prisma",
     "fix:product-currency": "node src/scripts/fixTenantProductCurrency.js",
     "fix:sales-currency": "node src/scripts/fixTenantSalesCurrency.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:restaurant": "node --test restaurant-service.test.cjs restaurant-cashier.test.cjs restaurant-platform.test.cjs restaurant-cash-lock.test.cjs restaurant-platform.integration.test.cjs"
   },
   "keywords": [],
   "author": "",
@@ -38,5 +39,8 @@
   },
   "prisma": {
     "seed": "node prisma/seed.js"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
   }
 }

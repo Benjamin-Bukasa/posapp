@@ -7,7 +7,7 @@ const controller = require("../controllers/productCategoryController");
 const upload = multer({ storage: multer.memoryStorage() });
 const router = express.Router();
 
-router.get("/", auth, requirePermission("settings.read"), controller.listCategories);
+router.get("/", auth, requirePermission("settings.read", "sales.create", "stock_state.read", "inventory.read", "restaurant.read", "restaurant.create"), controller.listCategories);
 router.get("/template", auth, requirePermission("settings.create"), controller.downloadCategoriesTemplate);
 router.post(
   "/import",

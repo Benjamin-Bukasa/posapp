@@ -238,7 +238,7 @@ export function RestaurantGroupActions({ group, ticket, service, allowed }) {
   if (!ticket?.serverId || ticket.status === "CANCELED") return null;
   const lines = ticket.items.filter((item) => serviceGroup(item) === group);
   const waiting = lines.some((item) => item.stage === "WAITING"),
-    sent = lines.some((item) => item.stage === "SENT");
+    sent = lines.some((item) => item.stage === "READY");
   const disabled =
     !allowed ||
     service.busy ||

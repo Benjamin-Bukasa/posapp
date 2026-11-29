@@ -33,6 +33,8 @@ export const changeQuantity = (items, product, delta) => {
           item.id === product.id &&
           (item.course || "PLAT") === course &&
           serviceGroup(item) === serviceGroup(product) &&
+          JSON.stringify(item.optionIds || []) ===
+            JSON.stringify(product.optionIds || []) &&
           item.stage !== "SERVED",
       );
 
@@ -48,7 +50,11 @@ export const changeQuantity = (items, product, delta) => {
   );
   if (!quantity) return items.filter((item) => item !== current);
   const next = {
+    ...current,
     ...product,
+    price: current?.price ?? product.price,
+    options: current?.options || product.options,
+    optionIds: current?.optionIds || product.optionIds,
     cartQty: quantity,
     isGift: Boolean(current?.isGift),
     giftReasonType: current?.giftReasonType || null,

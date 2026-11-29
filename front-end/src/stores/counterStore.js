@@ -30,7 +30,9 @@ const useCounterStore = create(
         if (maxQty <= 0) return;
 
         set((state) => {
-          const existing = state.cartItems.find((item) => item.id === product.id);
+          const existing = state.cartItems.find(
+            (item) => item.id === product.id,
+          );
           if (existing) {
             const nextQty = Math.min(existing.cartQty + 1, maxQty);
             return {
@@ -40,6 +42,8 @@ const useCounterStore = create(
                       ...item,
                       cartQty: nextQty,
                       currencyCode: product.currencyCode || item.currencyCode,
+                      categoryId: product.categoryId,
+                      category: product.category,
                     }
                   : item,
               ),
@@ -54,6 +58,7 @@ const useCounterStore = create(
                 product: product.product,
                 collection: product.collection,
                 category: product.category,
+                categoryId: product.categoryId,
                 family: product.family,
                 subFamily: product.subFamily,
                 stock: product.stock,
@@ -78,7 +83,10 @@ const useCounterStore = create(
               const maxQty = Number.isFinite(item.quantity)
                 ? Number(item.quantity)
                 : Number.POSITIVE_INFINITY;
-              const nextQty = Math.max(0, Math.min(item.cartQty + delta, maxQty));
+              const nextQty = Math.max(
+                0,
+                Math.min(item.cartQty + delta, maxQty),
+              );
               return { ...item, cartQty: nextQty };
             })
             .filter((item) => item.cartQty > 0),

@@ -17,6 +17,7 @@ import { canAccessPath } from "../utils/routePermissions";
 import "../resto.css";
 
 const links = [
+  {to:"/kitchen",label:"Cuisine",icon:UtensilsCrossed},{to:"/shift-report",label:"Rapport de service",icon:Wallet},
   { to: "/counter", label: "Menu", icon: LayoutGrid },
   {
     to: "/counter?view=tables",

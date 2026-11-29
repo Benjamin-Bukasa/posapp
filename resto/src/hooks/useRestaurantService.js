@@ -1,8 +1,10 @@
+import { connectSocket } from "../services/socket";
+import { restaurantRequest } from "../utils/restaurantRequest";
 import { SALES_CATEGORY, salesCategoryQuery } from "../utils/salesCategory.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import useAuthStore from "../stores/authStore";
 import { canRestaurant } from "../utils/restaurantPermissions";
-import { apiGet, apiPatch, apiPost } from "../services/apiClient";
+import { apiGet, apiPost } from "../services/apiClient";
 import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
 import useRestaurantPrinterStore from "../stores/restaurantPrinterStore";
 import useToastStore from "../stores/toastStore";
@@ -22,6 +24,7 @@ export default function useRestaurantService({
   const user = useAuthStore((state) => state.user);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [online, setOnline] = useState(navigator.onLine);
   const working = useRef(false);
   const productRef = useRef(products);
   productRef.current = products;
@@ -48,7 +51,11 @@ export default function useRestaurantService({
           "/api/restaurant-orders?" + new URLSearchParams(salesCategoryQuery()),
         );
         useRestaurantStore.getState().update(scope, (state) => {
-          const drafts = state.tickets.filter((ticket) => !ticket.serverId);
+          const drafts = state.tickets.filter(
+            (ticket) =>
+              !ticket.serverId &&
+              !orders.some((order) => order.id === ticket.id),
+          );
           const live = orders.map((order) => {
             const local = state.tickets.find(
               (ticket) => ticket.serverId === order.id,
@@ -72,6 +79,7 @@ export default function useRestaurantService({
           };
         });
         setError("");
+        setOnline(true);
       } catch (err) {
         setError(
           err.message || "Impossible de charger les commandes restaurant.",
@@ -82,11 +90,19 @@ export default function useRestaurantService({
   );
   useEffect(() => {
     refreshOrders();
+    const socket = connectSocket();
+    const changed = () => {
+      if (!working.current) refreshOrders();
+    };
+    socket.on("restaurant:changed", changed);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && !working.current)
         refreshOrders();
     }, 15000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      socket.off("restaurant:changed", changed);
+    };
   }, [refreshOrders]);
   const current = () => {
     const state = useRestaurantStore.getState().workspaces[scope];
@@ -150,6 +166,8 @@ export default function useRestaurantService({
     if (ticket.serverId && ticket.savedSignature === ticketSignature(ticket))
       return ticket;
     const body = {
+      commandId: crypto.randomUUID(),
+      wasteReason: ticket.wasteReason || "",
       id: ticket.id,
       salesCategoryId: SALES_CATEGORY.id || undefined,
       salesCategoryName: SALES_CATEGORY.name || undefined,
@@ -172,13 +190,96 @@ export default function useRestaurantService({
         note: item.note || "",
         isGift: Boolean(item.isGift),
         giftReasonNote: item.giftReasonNote || "",
+        optionIds:
+          item.optionIds || item.options?.map((option) => option.id) || [],
       })),
     };
-    const result = ticket.serverId
-      ? await apiPatch(`/api/restaurant-orders/${ticket.serverId}`, body)
-      : await apiPost("/api/restaurant-orders", body);
-    return apply(result);
+    const path = ticket.serverId
+        ? `/api/restaurant-orders/${ticket.serverId}`
+        : "/api/restaurant-orders",
+      method = ticket.serverId ? "PATCH" : "POST";
+    try {
+      return apply(await restaurantRequest(path, body, method));
+    } catch (err) {
+      if (!err.status) {
+        setOnline(false);
+        useRestaurantStore.getState().update(scope, (state) => ({
+          ...state,
+          pendingOperations: [
+            ...(state.pendingOperations || []).filter(
+              (item) => item.ticketId !== ticket.id,
+            ),
+            {
+              id: body.commandId,
+              ticketId: ticket.id,
+              path,
+              method,
+              body,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        }));
+        showToast({
+          title: "Commande conservée sur ce poste",
+          message:
+            "Envoi en attente. Aucun bon cuisine n’a encore été confirmé.",
+          variant: "warning",
+        });
+        return { ...ticket, queued: true };
+      }
+      throw err;
+    }
   };
+  const syncPending = () =>
+    run(async () => {
+      if (!navigator.onLine)
+        throw new Error("Connexion nécessaire pour synchroniser.");
+      const entries =
+        useRestaurantStore.getState().workspaces[scope]?.pendingOperations ||
+        [];
+      for (const entry of entries) {
+        try {
+          const result = await restaurantRequest(
+            entry.path,
+            entry.body,
+            entry.method,
+          );
+          apply(result);
+          useRestaurantStore.getState().update(scope, (state) => ({
+            ...state,
+            pendingOperations: (state.pendingOperations || []).filter(
+              (item) => item.id !== entry.id,
+            ),
+          }));
+          await safePrint(result.id);
+        } catch (err) {
+          useRestaurantStore.getState().update(scope, (state) => ({
+            ...state,
+            pendingOperations: (state.pendingOperations || []).map((item) =>
+              item.id === entry.id
+                ? { ...item, error: err.message, conflict: err.status === 409 }
+                : item,
+            ),
+          }));
+          throw err;
+        }
+      }
+      setOnline(true);
+      await refreshOrders();
+    });
+  useEffect(() => {
+    const connected = () => {
+        setOnline(true);
+      },
+      disconnected = () => setOnline(false);
+    window.addEventListener("online", connected);
+    window.addEventListener("offline", disconnected);
+    return () => {
+      window.removeEventListener("online", connected);
+      window.removeEventListener("offline", disconnected);
+    };
+  }, []);
+
   const run = async (callback) => {
     if (working.current) return;
     working.current = true;
@@ -201,6 +302,7 @@ export default function useRestaurantService({
   const save = () =>
     run(async () => {
       const ticket = await persistTicket();
+      if (ticket.queued) return ticket;
       await safePrint(ticket.serverId);
       await refreshOrders();
       return ticket;
@@ -235,17 +337,24 @@ export default function useRestaurantService({
         return;
       }
       apply(
-        await apiPost(`/api/restaurant-orders/${ticket.serverId}/cancel`, {
-          revision: ticket.revision,
-          reason,
-        }),
+        await restaurantRequest(
+          `/api/restaurant-orders/${ticket.serverId}/cancel`,
+          {
+            revision: ticket.revision,
+            reason,
+          },
+        ),
       );
       await safePrint(ticket.serverId);
       await refreshOrders();
     });
   const bill = () =>
     run(async () => {
+      if (!navigator.onLine)
+        throw new Error("Connexion requise pour lancer l’addition.");
       const ticket = await persistTicket();
+      if (ticket.queued)
+        throw new Error("Synchronisez la commande avant l’addition.");
       const issued = apply(
         await apiPost(`/api/restaurant-orders/${ticket.serverId}/bill`, {
           revision: ticket.revision,
@@ -259,10 +368,13 @@ export default function useRestaurantService({
     run(async () => {
       const ticket = current();
       apply(
-        await apiPost(`/api/restaurant-orders/${ticket.serverId}/void-bill`, {
-          revision: ticket.revision,
-          reason,
-        }),
+        await restaurantRequest(
+          `/api/restaurant-orders/${ticket.serverId}/void-bill`,
+          {
+            revision: ticket.revision,
+            reason,
+          },
+        ),
       );
       await safePrint(ticket.serverId);
       await refreshOrders();
@@ -303,6 +415,9 @@ export default function useRestaurantService({
       await refreshOrders();
     });
   return {
+    online,
+    syncPending,
+    apply,
     busy,
     error,
     save,

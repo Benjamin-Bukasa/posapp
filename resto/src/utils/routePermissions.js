@@ -1,6 +1,7 @@
 import { hasAnyPermission } from "./permissions";
 
 const PATH_PERMISSION_RULES = [
+  {prefix:"/kitchen",permissions:["restaurant.kitchen"]},{prefix:"/shift-report",permissions:["restaurant.reports"]},
   { prefix: "/counter", permissions: ["restaurant.read", "restaurant.create"] },
   { prefix: "/customers", permissions: ["customers.read"] },
   { prefix: "/orders", permissions: ["sales.read"] },

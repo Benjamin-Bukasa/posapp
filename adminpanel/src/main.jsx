@@ -35,7 +35,7 @@ useAuthStore.subscribe((state, previousState) => {
     useRealtimeStore.getState().setPersistenceScope(nextScope);
   }
 
-  if (state.isAuthenticated && state.accessToken !== previousState.accessToken) {
+  if (state.isAuthenticated && (!previousState.isAuthenticated || state.accessToken !== previousState.accessToken)) {
     useCurrencyStore.getState().loadSettings({
       token: state.accessToken,
       force: true,

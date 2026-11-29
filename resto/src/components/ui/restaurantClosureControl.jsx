@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import CashSessionModal from "./cashSessionModal";
 import { apiGet, apiPost } from "../../services/apiClient";
 import { hasAnyPermission } from "../../utils/permissions";
@@ -15,6 +15,8 @@ export default function RestaurantClosureControl({
   receiptSettings,
   onClosed,
 }) {
+  const [carryOpenOrders, setCarryOpenOrders] = useState(false),
+    [handoverReason, setHandoverReason] = useState("");
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const last = useRestaurantStore(
@@ -95,6 +97,34 @@ export default function RestaurantClosureControl({
         </button>
       )}
       <CashSessionModal
+        extraContent={
+          <div>
+            <p>
+              Les additions ouvertes doivent être réglées avant clôture, ou
+              faire l’objet d’une passation autorisée.
+            </p>
+            {canRestaurant(user, "handover") && (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={carryOpenOrders}
+                    onChange={(e) => setCarryOpenOrders(e.target.checked)}
+                  />{" "}
+                  Passer les additions ouvertes au service suivant
+                </label>
+                {carryOpenOrders && (
+                  <input
+                    aria-label="Motif de passation"
+                    value={handoverReason}
+                    placeholder="Motif de passation obligatoire"
+                    onChange={(e) => setHandoverReason(e.target.value)}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        }
         mode="close"
         isOpen={open}
         session={session}
@@ -110,7 +140,7 @@ export default function RestaurantClosureControl({
           try {
             const closed = await apiPost(
               `/api/cash-sessions/${session.id}/close`,
-              { countedCash: amount, note },
+              { countedCash: amount, note, carryOpenOrders, handoverReason },
             );
             entry = {
               id: closed.id,

@@ -11,6 +11,8 @@ export const STAGES = Object.freeze({
   WAITING: "À suivre",
   SENT: "En préparation",
   SERVED: "Servi",
+  PREPARING: "En préparation",
+  READY: "Prêt",
 });
 const normalizeDestination = (url, printer) => {
   const parsed = new URL(url);
@@ -51,9 +53,57 @@ const ascii = (text) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x20-\x7E\n]/g, " ");
 const line = (item) =>
-  `${item.quantity} x ${item.product}${item.note ? `\n   NOTE: ${item.note}` : ""}`;
+  `${item.quantity} x ${item.product}${item.options?.length ? "\n   " + item.options.map((option) => option.label).join(", ") : ""}${item.note ? `\n   NOTE: ${item.note}` : ""}`;
 export const buildRestaurantSlip = (job, receiptSettings = {}) => {
   const data = job.payload;
+  if (job.destination === "CASH" && data.kind === "SETTLEMENT") {
+    const text =
+      (data.paid
+        ? "FACTURE REGLEE"
+        : "ACOMPTE - ADDITION PARTIELLEMENT REGLEE") +
+      "\n" +
+      data.name +
+      " - " +
+      data.mode +
+      "\n" +
+      new Date(data.createdAt).toLocaleString("fr-FR") +
+      "\n" +
+      data.items
+        .map((item) => line(item) + (item.isGift ? " - OFFERT" : ""))
+        .join("\n") +
+      "\n------------------------------\nTOTAL: " +
+      formatPrimaryAmount(data.total, data.currencySettings) +
+      "\nRECU CUMULE: " +
+      formatPrimaryAmount(data.received, data.currencySettings) +
+      "\nRESTE: " +
+      formatPrimaryAmount(data.remaining, data.currencySettings) +
+      "\n" +
+      data.payments
+        .map(
+          (item) =>
+            item.method +
+            " " +
+            item.amount.toFixed(2) +
+            (item.method === "CASH"
+              ? " / Recu " +
+                item.tendered.toFixed(2) +
+                " / Rendu " +
+                item.change.toFixed(2)
+              : ""),
+        )
+        .join("\n") +
+      "\nReglement " +
+      data.intentId +
+      "\n";
+    return new Uint8Array([
+      27,
+      64,
+      ...new TextEncoder().encode(ascii(text) + "\n\n\n"),
+      29,
+      86,
+      0,
+    ]);
+  }
   if (job.destination === "CASH" && data.kind === "RECEIPT") {
     const receipt = buildEscPosReceipt({
       order: data.sale,
@@ -185,6 +235,8 @@ export const ticketSignature = (ticket) =>
       quantity: item.cartQty,
       course: item.course || "PLAT",
       serviceGroup: serviceGroup(item),
+      optionIds:
+        item.optionIds || item.options?.map((option) => option.id) || [],
       note: item.note || "",
       isGift: Boolean(item.isGift),
       giftReasonNote: item.giftReasonNote || "",
@@ -211,6 +263,9 @@ export const serverTicket = (order, products = []) => {
         serviceGroup: serviceGroup(item),
         note: item.note,
         stage: item.stage,
+        options: item.options || [],
+        optionIds: item.options?.map((option) => option.id) || [],
+        stockConsumedQuantity: item.stockConsumedQuantity || 0,
         isGift: Boolean(item.isGift),
         giftReasonType: item.isGift ? "MANUAL" : null,
         giftReasonNote: item.giftReasonNote || "",
@@ -219,4 +274,63 @@ export const serverTicket = (order, products = []) => {
   };
   ticket.savedSignature = ticketSignature(ticket);
   return ticket;
+};
+
+export const buildShiftSlip = (report) => {
+  const rows = [
+    report.kind === "FINAL"
+      ? "CLOTURE DEFINITIVE"
+      : "RAPPORT PROVISOIRE - NON CLOTURE",
+    new Date(report.generatedAt).toLocaleString("fr-FR"),
+    "Session " + report.sessionId,
+    "Devise " + report.currencyCode,
+    "Cash theorique: " + Number(report.expectedCash).toFixed(2),
+    "Cash compte: " + (report.session.closingCounted ?? "-"),
+    "Ecart: " + (report.session.variance ?? "-"),
+    "REDUCTIONS: " + Number(report.discountTotal).toFixed(2),
+    "ENCAISSEMENTS",
+    ...Object.entries(report.byMethod).map(
+      ([method, amount]) => method + ": " + Number(amount).toFixed(2),
+    ),
+    "ADDITIONS OUVERTES",
+    ...report.openOrders.map(
+      (row) =>
+        row.name +
+        " / Recu " +
+        row.received.toFixed(2) +
+        " / Reste " +
+        row.remaining.toFixed(2),
+    ),
+    "REGLEMENTS",
+    ...report.settlements.map(
+      (row) => row.name + " / " + Number(row.amount).toFixed(2),
+    ),
+    "OFFERTS",
+    ...report.giftedItems.map(
+      (row) => row.quantity + " x " + row.product + " / " + row.reason,
+    ),
+    "PERTES",
+    ...report.losses.map(
+      (row) => row.quantity + " x " + row.productName + " / " + row.reason,
+    ),
+    "CONTROLES",
+    ...report.events.map(
+      (row) =>
+        row.action +
+        " / " +
+        row.name +
+        " / " +
+        (row.payload.reason || row.payload.action || "") +
+        " / " +
+        row.actorId,
+    ),
+  ];
+  return new Uint8Array([
+    27,
+    64,
+    ...new TextEncoder().encode(ascii(rows.join("\n")) + "\n\n\n"),
+    29,
+    86,
+    0,
+  ]);
 };

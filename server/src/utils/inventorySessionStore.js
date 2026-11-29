@@ -98,6 +98,7 @@ const normalizeItem = (row) => ({
   product: {
     id: row.productId,
     sku: row.productSku || null,
+    categoryId: row.productCategoryId || null,
     name: row.productName || "",
   },
 });
@@ -327,6 +328,7 @@ const getCurrentActiveInventorySession = async (tenantId) => {
 const listInventorySessions = async ({
   tenantId,
   storeId = null,
+  categoryId = null,
   status = null,
   search = "",
   paginate = true,
@@ -336,6 +338,14 @@ const listInventorySessions = async ({
   await ensureInventorySessionTables();
   const clauses = [`session."tenantId" = ${escapeSqlValue(tenantId)}`];
   if (storeId) clauses.push(`session."storeId" = ${escapeSqlValue(storeId)}`);
+  if (categoryId) clauses.push(`EXISTS (
+    SELECT 1 FROM "inventorySessionItems" category_item
+    INNER JOIN "products" category_product ON category_product."id" = category_item."productId"
+    WHERE category_item."sessionId" = session."id"
+      AND category_item."tenantId" = session."tenantId"
+      AND category_product."tenantId" = session."tenantId"
+      AND category_product."categoryId" = ${escapeSqlValue(categoryId)}
+  )`);
   if (status) clauses.push(`session."status" = ${escapeSqlValue(status)}`);
   if (search) {
     clauses.push(`(
@@ -397,7 +407,8 @@ const getInventorySessionItems = async (tenantId, sessionId) => {
       item."createdAt" AS "createdAt",
       item."updatedAt" AS "updatedAt",
       product."name" AS "productName",
-      product."sku" AS "productSku"
+      product."sku" AS "productSku",
+      product."categoryId" AS "productCategoryId"
     FROM "inventorySessionItems" item
     INNER JOIN "products" product ON product."id" = item."productId"
     WHERE item."tenantId" = ${escapeSqlValue(tenantId)}

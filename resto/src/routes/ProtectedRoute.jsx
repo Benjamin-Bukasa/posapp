@@ -1,3 +1,4 @@
+import { restaurantLanding } from "../utils/restaurantLanding";
 import { useEffect } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { initRealtimeListeners } from "../services/realtimeListeners";
@@ -20,7 +21,13 @@ const ProtectedRoute = () => {
   }
 
   if (!canAccessPath(user, location.pathname)) {
-    return <Navigate to="/dashboard" replace state={{ deniedFrom: location }} />;
+    return (
+      <Navigate
+        to={restaurantLanding(user)}
+        replace
+        state={{ deniedFrom: location }}
+      />
+    );
   }
 
   return <Outlet />;

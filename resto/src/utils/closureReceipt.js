@@ -284,6 +284,7 @@ export const buildClosureEscPosReceipt = ({
     );
   }
 
+  if(report?.platform){const details=report.platform;pushText(bytes,"DETAIL SERVICE\n");for(const [method,amount] of Object.entries(details.byMethod))pushKeyValueLine(method,formatAmount(amount,currencyCode));for(const order of details.openOrders)pushText(bytes,order.name+" / Reste: "+formatAmount(order.remaining,currencyCode)+"\n");for(const loss of details.losses)pushText(bytes,"PERTE: "+loss.quantity+" x "+loss.productName+" / "+loss.reason+"\n");for(const event of details.events)pushText(bytes,event.action+" / "+event.name+" / "+(event.payload.reason || event.payload.action || "")+"\n");}
   if (report?.restaurant) {
     pushText(bytes, "--------------------------------\nDETAIL RESTAURANT\n");
     pushKeyValueLine("Couverts", String(report.restaurant.covers || 0));

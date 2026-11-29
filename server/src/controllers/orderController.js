@@ -1,4 +1,6 @@
+const {cashierCategoryWhere}=require("../utils/cashierCategory");
 const { randomUUID } = require("crypto");
+const restaurantService = require("../services/restaurantOrderService");
 const prisma = require("../config/prisma");
 const { Prisma } = require("@prisma/client");
 const { calculateOrderDiscount } = require("../utils/orderDiscount");
@@ -798,6 +800,7 @@ const cancelOrderSale = async ({
   auditAction = "DELETED",
   auditReasonFallback = "Suppression logique de la vente.",
 }) => {
+  if((await prisma.$queryRawUnsafe('SELECT "id" FROM "restaurantOrders" WHERE "tenantId"=$1 AND "paidOrderId"=$2',tenantId,orderId)).length)throw Object.assign(new Error("Les règlements restaurant ne peuvent pas être annulés depuis le remboursement générique."),{status:409});
   await ensureInventoryLotTables();
 
   const existingOrder = await getOrderWithRelations(tenantId, orderId);
@@ -988,6 +991,8 @@ const cancelOrderSale = async ({
 };
 
 const updateOrder = async (req, res) => {
+  const restaurantLink = await prisma.$queryRawUnsafe('SELECT "id" FROM "restaurantOrders" WHERE "paidOrderId"=$1 AND "tenantId"=$2',req.params.id,req.user.tenantId);
+  if (restaurantLink.length) return res.status(409).json({message:"Une addition restaurant deja reglee ne peut plus etre modifiee ou annulee par cette route."});
   try {
     await ensureInventoryLotTables();
     const { id } = req.params;
@@ -1367,6 +1372,8 @@ const updateOrder = async (req, res) => {
 };
 
 const deleteOrder = async (req, res) => {
+  const restaurantLink = await prisma.$queryRawUnsafe('SELECT "id" FROM "restaurantOrders" WHERE "paidOrderId"=$1 AND "tenantId"=$2',req.params.id,req.user.tenantId);
+  if (restaurantLink.length) return res.status(409).json({message:"Une addition restaurant deja reglee ne peut plus etre modifiee ou annulee par cette route."});
   try {
     const deletedOrder = await cancelOrderSale({
       tenantId: req.user.tenantId,
@@ -1400,6 +1407,8 @@ const createOrder = async (req, res) => {
   await ensureInventoryLotTables();
   const {
     items,
+    restaurantOrderId,
+    restaurantRevision,
     customerId,
     paymentMethod,
     amountReceived,
@@ -1415,6 +1424,14 @@ const createOrder = async (req, res) => {
     return res.status(400).json({ message: "items array required." });
   }
 
+  if (!restaurantOrderId && !hasPermission(req.user,"sales.create")) return res.status(403).json({message:"Permission de vente requise."});
+  const allowedSalesCategories=await require("../services/restaurantConfigurationService").allowedCategories(prisma,req.user);
+  if(allowedSalesCategories.length || req.body.salesCategoryId || req.body.salesCategoryName){
+    const productIds=[...new Set(items.map(item=>item.productId))];
+    const count=await prisma.product.count({where:{tenantId:req.user.tenantId,id:{in:productIds},...(allowedSalesCategories.length?{AND:[{categoryId:{in:allowedSalesCategories}}]}:{}),...cashierCategoryWhere(req.body,req.user.tenantId)}});
+    if(count!==productIds.length)return res.status(400).json({message:'Cette caisse ne peut vendre que les articles de son activité.'});
+  }
+  if(restaurantOrderId)return res.status(409).json({message:"Utilisez le règlement restaurant pour cette addition (paiements partiels et mixtes)."});
   const normalizedMethod = normalizePaymentMethod(paymentMethod || "cash");
   if (!normalizedMethod) {
     return res.status(400).json({ message: "Invalid payment method." });
@@ -1673,6 +1690,7 @@ const createOrder = async (req, res) => {
       : customer && total > 0 ? Math.max(1, Math.floor(total / 10)) : 0;
 
   const createdOrder = await prisma.$transaction(async (tx) => {
+    const restaurantOrder = restaurantOrderId ? await restaurantService.lockForPayment(tx, req.user, String(restaurantOrderId), restaurantRevision, normalizedItems, discountAmount, discountReason) : null;
     await debitLoyaltyPoints(tx, { id: customer?.id, tenantId: req.user.tenantId, points: totalBonusPointsUsed + loyaltyPayment.loyaltyPointsUsed });
     let bonusUnlocked = null;
     const order = await tx.order.create({
@@ -1876,6 +1894,7 @@ const createOrder = async (req, res) => {
       },
     });
 
+    if (restaurantOrder) await restaurantService.markPaid(tx, req.user, restaurantOrder, { ...created, items:created.items.map(item=>{const source=saleSnapshot.orderItems[createdItems.findIndex(saved=>saved.id===item.id)];return {...item,isGift:Boolean(source?.isGift),giftReasonType:source?.giftReasonType,giftReasonNote:source?.giftReasonNote};}), currencyCode: currencySettings.primaryCurrencyCode }, paidAmount);
     return {
       ...created,
       currencyCode: currencySettings.primaryCurrencyCode,

@@ -1,3 +1,4 @@
+import { SALES_CATEGORY,matchesSalesCategory } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Gift, Minus, Plus, Trash2, X } from "lucide-react";
 import Badge from "../components/ui/badge";
@@ -40,7 +41,8 @@ const formatProductTree = (product) =>
     .join(" / ") || "N/A";
 
 const CounterList = () => {
-  const cartItems = useCounterStore((state) => state.cartItems);
+  const storedCartItems = useCounterStore((state) => state.cartItems);
+  const cartItems=useMemo(()=>storedCartItems.filter(item=>matchesSalesCategory(item)),[storedCartItems]);
   const addToCart = useCounterStore((state) => state.addToCart);
   const updateCartQty = useCounterStore((state) => state.updateCartQty);
   const removeCartItem = useCounterStore((state) => state.removeCartItem);
@@ -493,6 +495,7 @@ const CounterList = () => {
     loyaltyPointsUsed = 0,
     loyaltyAmount = 0,
   }) => {
+    if(cartItems.some(item=>!matchesSalesCategory(item))){showToast({title:"Activité de la caisse",message:"Retirez les articles qui ne correspondent pas à la catégorie de cette caisse.",variant:"warning"});return;}
     if (discountError) {
       showToast({ title: "Réduction invalide", message: discountError, variant: "warning" });
       return;
@@ -508,6 +511,7 @@ const CounterList = () => {
 
     try {
       const createdOrder = await apiPost("/api/orders", {
+        salesCategoryId:SALES_CATEGORY.id || undefined,salesCategoryName:SALES_CATEGORY.name || undefined,
         customerId: customer?.id || undefined,
         paymentMethod: method,
         amountReceived: amount,

@@ -5,9 +5,13 @@ const prisma = require("./config/prisma");
 let io;
 
 const initSocket = (httpServer) => {
+  const allowedOrigins = (process.env.CLIENT_ORIGINS || process.env.CLIENT_ORIGIN || "*")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   io = new Server(httpServer, {
     cors: {
-      origin: process.env.CLIENT_ORIGIN || "*",
+      origin: allowedOrigins.includes("*") ? "*" : allowedOrigins,
       credentials: true,
     },
   });

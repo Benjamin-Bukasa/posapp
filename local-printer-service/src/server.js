@@ -2,6 +2,11 @@ const http = require("node:http");
 const { URL } = require("node:url");
 const { listPrinters, printRaw } = require("./printerService");
 
+const { createPrintDispatcher } = require("./printJobLedger");
+const path = require("node:path");
+const os = require("node:os");
+const dispatchPrint = createPrintDispatcher({printRaw, directory:process.env.PRINT_JOBS_DIR || path.join(os.homedir(),".posapp-printer-jobs")});
+
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 3210);
 
@@ -84,10 +89,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/print") {
       const body = await readJsonBody(req);
-      const result = await printRaw({
+      const result = await dispatchPrint({
         contentBase64: body.contentBase64,
         printerName: body.printerName,
         jobName: body.jobName,
+        jobId:body.jobId, forceReprint:body.forceReprint === true,
       });
 
       sendJson(res, 200, {
@@ -101,6 +107,7 @@ const server = http.createServer(async (req, res) => {
   } catch (error) {
     sendJson(res, error.status || 500, {
       message: error.message || "Erreur interne du service d'impression.",
+      uncertain: Boolean(error.uncertain),
     });
   }
 });

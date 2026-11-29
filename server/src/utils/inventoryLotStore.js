@@ -572,6 +572,7 @@ const consumeInventoryLotsFefo = async (
 ) => {
   const normalizedQuantity = Math.abs(toNumber(quantity));
   if (!normalizedQuantity) return [];
+  await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(hashtext($1))",`stock-consume:${tenantId}:${storageZoneId}`);
 
   const lots = await getAvailableInventoryLots(tx, {
     tenantId,
@@ -743,6 +744,7 @@ const listInventoryLots = async ({
   storeId = null,
   storageZoneId = null,
   productId = null,
+  categoryId = null,
   search = "",
   includeZero = false,
 }) => {
@@ -751,6 +753,7 @@ const listInventoryLots = async ({
   if (storeId) clauses.push(`lot."storeId" = ${escapeSqlValue(storeId)}`);
   if (storageZoneId) clauses.push(`lot."storageZoneId" = ${escapeSqlValue(storageZoneId)}`);
   if (productId) clauses.push(`lot."productId" = ${escapeSqlValue(productId)}`);
+  if (categoryId) clauses.push(`product."categoryId" = ${escapeSqlValue(categoryId)}`);
   if (!includeZero) clauses.push(`COALESCE(lot."quantity", 0) > 0`);
   if (search) {
     clauses.push(`(
@@ -778,6 +781,7 @@ const listInventoryLots = async ({
       lot."updatedAt" AS "updatedAt",
       product."name" AS "productName",
       product."sku" AS "productSku",
+      product."categoryId" AS "productCategoryId",
       store."name" AS "storeName",
       zone."name" AS "storageZoneName",
       zone."zoneType" AS "zoneType"
@@ -815,6 +819,7 @@ const listInventoryLots = async ({
           id: row.productId,
           name: row.productName || "",
           sku: row.productSku || null,
+          categoryId: row.productCategoryId || null,
           minLevel: null,
           maxLevel: null,
         }

@@ -5,7 +5,7 @@ const orderController = require("../controllers/orderController");
 
 const router = express.Router();
 
-router.post("/", auth, requirePermission("sales.create"), orderController.createOrder);
+router.post("/", auth, requirePermission("sales.create", "restaurant.pay"), orderController.createOrder);
 router.get("/", auth, requirePermission("sales.read"), orderController.listOrders);
 router.get("/:id/history", auth, requirePermission("sales.read"), orderController.getOrderHistory);
 router.get("/:id", auth, requirePermission("sales.read"), orderController.getOrder);

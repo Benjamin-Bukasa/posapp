@@ -316,3 +316,55 @@ test("the kitchen slip preserves the follow separator through save and hydration
     }),
   );
 });
+
+import { buildShiftSlip } from "./restaurantService.js";
+test("partial settlement tickets show the remaining balance and cash change without claiming full payment", () => {
+  const text = new TextDecoder().decode(
+    buildRestaurantSlip({
+      destination: "CASH",
+      payload: {
+        ...payload,
+        kind: "SETTLEMENT",
+        paid: false,
+        total: 14,
+        received: 5,
+        remaining: 9,
+        amount: 5,
+        intentId: "intent",
+        payments: [{ method: "CASH", amount: 5, tendered: 10, change: 5 }],
+        currencySettings: { primaryCurrencyCode: "USD" },
+      },
+    }),
+  );
+  assert.match(text, /ACOMPTE/);
+  assert.match(text, /RESTE:/);
+  assert.match(text, /Rendu 5.00/);
+  assert.doesNotMatch(text, /FACTURE REGLEE/);
+});
+test("service reports distinguish provisional from final and include losses and open balances", () => {
+  const text = new TextDecoder().decode(
+    buildShiftSlip({
+      kind: "PROVISIONAL",
+      sessionId: "cash",
+      generatedAt: "2026-11-29T12:00:00Z",
+      currencyCode: "USD",
+      session: {},
+      expectedCash: 25,
+      discountTotal: 2,
+      byMethod: { CASH: 5 },
+      openOrders: [{ name: "Table 4", received: 5, remaining: 9 }],
+      settlements: [],
+      giftedItems: [],
+      losses: [{ productName: "Plat", quantity: 1, reason: "Erreur" }],
+      events: [],
+    }),
+  );
+  for (const part of [
+    "PROVISOIRE - NON CLOTURE",
+    "Table 4",
+    "Reste 9.00",
+    "PERTES",
+    "Erreur",
+  ])
+    assert.ok(text.includes(part), part);
+});

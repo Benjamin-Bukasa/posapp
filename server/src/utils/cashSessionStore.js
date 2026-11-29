@@ -5,8 +5,10 @@ const createId = () => crypto.randomUUID();
 
 const escapeSqlValue = (value) => {
   if (value === null || value === undefined) return "NULL";
-  if (value instanceof Date) return `'${value.toISOString().replace(/'/g, "''")}'`;
-  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "NULL";
+  if (value instanceof Date)
+    return `'${value.toISOString().replace(/'/g, "''")}'`;
+  if (typeof value === "number")
+    return Number.isFinite(value) ? String(value) : "NULL";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   return `'${String(value).replace(/'/g, "''")}'`;
 };
@@ -31,7 +33,8 @@ const normalizeCashSession = (row) => {
     totalCashIn: Number(row.totalCashIn || 0),
     totalCashOut: Number(row.totalCashOut || 0),
     expectedCash: Number(row.expectedCash || 0),
-    closingCounted: row.closingCounted == null ? null : Number(row.closingCounted),
+    closingCounted:
+      row.closingCounted == null ? null : Number(row.closingCounted),
     closingNote: row.closingNote || "",
     variance: row.variance == null ? null : Number(row.variance),
     openedAt: row.openedAt,
@@ -60,8 +63,11 @@ const normalizeCashSessionStockRow = (row) => ({
   updatedAt: row.updatedAt,
 });
 
+let cashSessionEnsurePromise = null;
 const ensureCashSessionTables = async () => {
-  await prisma.$executeRawUnsafe(`
+  if (!cashSessionEnsurePromise)
+    cashSessionEnsurePromise = (async () => {
+      await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "cashSessions" (
       "id" TEXT PRIMARY KEY,
       "tenantId" TEXT NOT NULL,
@@ -91,7 +97,7 @@ const ensureCashSessionTables = async () => {
     )
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "cashSessionPayments" (
       "paymentId" TEXT PRIMARY KEY,
       "cashSessionId" TEXT NOT NULL,
@@ -103,7 +109,7 @@ const ensureCashSessionTables = async () => {
     )
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "cashMovements" (
       "id" TEXT PRIMARY KEY,
       "tenantId" TEXT NOT NULL,
@@ -122,28 +128,28 @@ const ensureCashSessionTables = async () => {
     )
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS "cashSessions_tenant_status_idx"
     ON "cashSessions" ("tenantId", "status", "openedAt")
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE UNIQUE INDEX IF NOT EXISTS "cashSessions_open_user_unique"
     ON "cashSessions" ("tenantId", "userId")
     WHERE "status" = 'OPEN'
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS "cashMovements_session_idx"
     ON "cashMovements" ("cashSessionId", "createdAt")
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS "cashSessionPayments_session_idx"
     ON "cashSessionPayments" ("cashSessionId")
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE TABLE IF NOT EXISTS "cashSessionStockItems" (
       "id" TEXT PRIMARY KEY,
       "tenantId" TEXT NOT NULL,
@@ -163,15 +169,20 @@ const ensureCashSessionTables = async () => {
     )
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE UNIQUE INDEX IF NOT EXISTS "cashSessionStockItems_session_stage_product_unique"
     ON "cashSessionStockItems" ("cashSessionId", "stage", "productId")
   `);
 
-  await prisma.$executeRawUnsafe(`
+      await prisma.$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS "cashSessionStockItems_session_stage_idx"
     ON "cashSessionStockItems" ("cashSessionId", "stage", "productName")
   `);
+    })().catch((error) => {
+      cashSessionEnsurePromise = null;
+      throw error;
+    });
+  return cashSessionEnsurePromise;
 };
 
 const getCashSessionSelect = () => `
@@ -270,9 +281,12 @@ const createCashSession = async ({
   await ensureCashSessionTables();
   const existing = await getCurrentCashSession({ tenantId, userId, storeId });
   if (existing) {
-    throw Object.assign(new Error("Une caisse est deja ouverte pour cet utilisateur."), {
-      status: 409,
-    });
+    throw Object.assign(
+      new Error("Une caisse est deja ouverte pour cet utilisateur."),
+      {
+        status: 409,
+      },
+    );
   }
 
   const sessionId = createId();
@@ -322,7 +336,17 @@ const linkPaymentToCashSession = async (
 ) => {
   await ensureCashSessionTables();
   const safeDb = db || prisma;
-  await safeDb.$executeRawUnsafe(`
+  const sessionRows = await safeDb.$queryRawUnsafe(
+    'SELECT "status" FROM "cashSessions" WHERE "id"=$1 AND "tenantId"=$2 FOR UPDATE',
+    cashSessionId,
+    tenantId,
+  );
+  if (!sessionRows[0] || sessionRows[0].status !== "OPEN")
+    throw Object.assign(
+      new Error("La caisse est clôturée. Le règlement a été annulé."),
+      { status: 409 },
+    );
+  const inserted = await safeDb.$queryRawUnsafe(`
     INSERT INTO "cashSessionPayments" (
       "paymentId",
       "cashSessionId",
@@ -335,9 +359,10 @@ const linkPaymentToCashSession = async (
       ${escapeSqlValue(tenantId)},
       NOW()
     )
-    ON CONFLICT ("paymentId") DO NOTHING
+    ON CONFLICT ("paymentId") DO NOTHING RETURNING "paymentId"
   `);
 
+  if (!inserted.length) return;
   const isCash = String(method || "").toUpperCase() === "CASH";
   await safeDb.$executeRawUnsafe(`
     UPDATE "cashSessions"
@@ -351,7 +376,14 @@ const linkPaymentToCashSession = async (
 
 const adjustLinkedPaymentCashTotals = async (
   db,
-  { tenantId, paymentId, previousAmount = 0, previousMethod, nextAmount = 0, nextMethod },
+  {
+    tenantId,
+    paymentId,
+    previousAmount = 0,
+    previousMethod,
+    nextAmount = 0,
+    nextMethod,
+  },
 ) => {
   await ensureCashSessionTables();
   const safeDb = db || prisma;
@@ -376,9 +408,11 @@ const adjustLinkedPaymentCashTotals = async (
   const previousIsCash = String(previousMethod || "").toUpperCase() === "CASH";
   const nextIsCash = String(nextMethod || "").toUpperCase() === "CASH";
   const cashDelta =
-    Number(nextIsCash ? nextAmount : 0) - Number(previousIsCash ? previousAmount : 0);
+    Number(nextIsCash ? nextAmount : 0) -
+    Number(previousIsCash ? previousAmount : 0);
   const nonCashDelta =
-    Number(nextIsCash ? 0 : nextAmount) - Number(previousIsCash ? 0 : previousAmount);
+    Number(nextIsCash ? 0 : nextAmount) -
+    Number(previousIsCash ? 0 : previousAmount);
 
   await safeDb.$executeRawUnsafe(
     `
@@ -409,10 +443,14 @@ const recordCashMovement = async ({
   await ensureCashSessionTables();
   const session = await getCashSessionById({ tenantId, sessionId });
   if (!session) {
-    throw Object.assign(new Error("Session de caisse introuvable."), { status: 404 });
+    throw Object.assign(new Error("Session de caisse introuvable."), {
+      status: 404,
+    });
   }
   if (session.status !== "OPEN") {
-    throw Object.assign(new Error("La caisse est deja cloturee."), { status: 409 });
+    throw Object.assign(new Error("La caisse est deja cloturee."), {
+      status: 409,
+    });
   }
 
   const movementId = createId();
@@ -460,36 +498,61 @@ const closeCashSession = async ({
   sessionId,
   countedCash,
   closingNote = null,
+  restaurantContext = null,
 }) => {
   await ensureCashSessionTables();
-  const session = await getCashSessionById({ tenantId, sessionId });
-  if (!session) {
-    throw Object.assign(new Error("Session de caisse introuvable."), { status: 404 });
-  }
-  if (session.status !== "OPEN") {
-    throw Object.assign(new Error("La caisse est deja cloturee."), { status: 409 });
-  }
-
-  const expectedCash =
-    Number(session.openingFloat || 0) +
-    Number(session.totalCashSales || 0) +
-    Number(session.totalCashIn || 0) -
-    Number(session.totalCashOut || 0);
-  const variance = Number(countedCash || 0) - expectedCash;
-
-  await prisma.$executeRawUnsafe(`
-    UPDATE "cashSessions"
-    SET
-      "status" = 'CLOSED',
-      "expectedCash" = ${escapeSqlValue(expectedCash)},
-      "closingCounted" = ${escapeSqlValue(countedCash)},
-      "closingNote" = ${escapeSqlValue(closingNote)},
-      "variance" = ${escapeSqlValue(variance)},
-      "closedAt" = NOW(),
-      "updatedAt" = NOW()
-    WHERE "id" = ${escapeSqlValue(sessionId)}
-  `);
-
+  await prisma.$transaction(
+    async (tx) => {
+      const rows = await tx.$queryRawUnsafe(
+        'SELECT * FROM "cashSessions" WHERE "tenantId"=$1 AND "id"=$2 FOR UPDATE',
+        tenantId,
+        sessionId,
+      );
+      const session = rows[0];
+      if (!session)
+        throw Object.assign(new Error("Session de caisse introuvable."), {
+          status: 404,
+        });
+      if (session.status !== "OPEN")
+        throw Object.assign(new Error("La caisse est déjà clôturée."), {
+          status: 409,
+        });
+      if (restaurantContext) {
+        await tx.$executeRawUnsafe(
+          "SELECT pg_advisory_xact_lock(hashtext($1))",
+          `restaurant-shift:${tenantId}:${session.storeId}`,
+        );
+        await require("../services/restaurantReportService").assertClose(
+          restaurantContext.user,
+          session,
+          restaurantContext.body,
+          tx,
+        );
+      }
+      const expectedCash =
+        Number(session.openingFloat || 0) +
+        Number(session.totalCashSales || 0) +
+        Number(session.totalCashIn || 0) -
+        Number(session.totalCashOut || 0);
+      const variance = Number(countedCash || 0) - expectedCash;
+      await tx.$executeRawUnsafe(
+        'UPDATE "cashSessions" SET "status"=\'CLOSED\',"expectedCash"=$1,"closingCounted"=$2,"closingNote"=$3,"variance"=$4,"closedAt"=clock_timestamp(),"updatedAt"=clock_timestamp() WHERE "id"=$5',
+        expectedCash,
+        Number(countedCash),
+        closingNote,
+        variance,
+        sessionId,
+      );
+      if (restaurantContext)
+        await require("../services/restaurantReportService").report(
+          { ...restaurantContext.user, storeId: session.storeId },
+          sessionId,
+          true,
+          tx,
+        );
+    },
+    { timeout: 30000 },
+  );
   return getCashSessionById({ tenantId, sessionId });
 };
 
@@ -500,7 +563,9 @@ const replaceCashSessionStockSnapshot = async ({
   items = [],
 }) => {
   await ensureCashSessionTables();
-  const normalizedStage = String(stage || "").trim().toUpperCase();
+  const normalizedStage = String(stage || "")
+    .trim()
+    .toUpperCase();
   if (!["OPENING", "CLOSING"].includes(normalizedStage)) {
     throw Object.assign(new Error("Etape de stock invalide."), { status: 400 });
   }
@@ -560,13 +625,11 @@ const replaceCashSessionStockSnapshot = async ({
   return true;
 };
 
-const listCashSessionStockSnapshot = async ({
-  tenantId,
-  sessionId,
-  stage,
-}) => {
+const listCashSessionStockSnapshot = async ({ tenantId, sessionId, stage }) => {
   await ensureCashSessionTables();
-  const normalizedStage = String(stage || "").trim().toUpperCase();
+  const normalizedStage = String(stage || "")
+    .trim()
+    .toUpperCase();
   const rows = await prisma.$queryRawUnsafe(
     `
       SELECT

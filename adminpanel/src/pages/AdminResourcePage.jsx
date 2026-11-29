@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import InventoryCategoryFilter from "../components/ui/InventoryCategoryFilter";
 import AdminDataTable from "../components/ui/AdminDataTable";
 import ConfirmModal from "../components/ui/ConfirmModal";
 import DropdownAction from "../components/ui/dropdownAction";
@@ -287,11 +288,13 @@ const BULK_HARD_DELETE_PATHS = new Set([
 const AdminResourcePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const currentRoute = findRouteByPath(location.pathname);
   useCurrencyStore((state) => state.settings.primaryCurrencyCode);
   const loadCurrencySettings = useCurrencyStore((state) => state.loadSettings);
   const resource = getResourceConfig(currentRoute.path);
+  const hasInventoryCategories = ["/api/inventory", "/api/inventory/sessions"].includes(resource?.endpoint);
+  const categoryId = hasInventoryCategories ? searchParams.get("categoryId") || "" : "";
   const createConfig = getCreateConfig(currentRoute.path);
   const tableActionConfig = getTableActionConfig(currentRoute.path);
   const accessToken = useAuthStore((state) => state.accessToken);
@@ -403,6 +406,7 @@ const AdminResourcePage = () => {
     ({ includePagination = true, exportType } = {}) => {
       const query = {
         ...(resource?.defaultQuery || {}),
+        ...(categoryId ? { categoryId } : {}),
         ...(search ? { search } : {}),
         ...(filters.createdFrom ? { createdFrom: filters.createdFrom } : {}),
         ...(filters.createdTo ? { createdTo: filters.createdTo } : {}),
@@ -434,7 +438,7 @@ const AdminResourcePage = () => {
 
       return query;
     },
-    [activeSortItem?.serverField, filters, page, pageSize, resource?.defaultQuery, search, sort.sortDir],
+    [activeSortItem?.serverField, categoryId, filters, page, pageSize, resource?.defaultQuery, search, sort.sortDir],
   );
 
   useEffect(() => {
@@ -1332,7 +1336,7 @@ const AdminResourcePage = () => {
             icon: Pencil,
             disabled: Boolean(pendingActionKey),
             onClick: () =>
-              navigate(`${tableActionConfig.editPath}?id=${row.id}`, {
+              navigate(`${tableActionConfig.editPath}?id=${row.id}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}`, {
                 state: { row },
               }),
           },
@@ -1382,7 +1386,7 @@ const AdminResourcePage = () => {
           icon: Eye,
           disabled: Boolean(pendingActionKey),
           onClick: () =>
-            navigate(`${detailPath}?id=${row.id}`, {
+            navigate(`${detailPath}?id=${row.id}${categoryId ? `&categoryId=${encodeURIComponent(categoryId)}` : ""}`, {
               state: { row },
             }),
         });
@@ -1424,6 +1428,7 @@ const AdminResourcePage = () => {
       );
     },
     [
+      categoryId,
       handleDelete,
       handleHardDelete,
       handlePdfOpen,
@@ -1526,6 +1531,14 @@ const AdminResourcePage = () => {
         </div>
       </section>
 
+      {hasInventoryCategories && <InventoryCategoryFilter value={categoryId} sessions={resource.endpoint === "/api/inventory/sessions"} onChange={(value) => {
+        setPage(1);
+        setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          if (value) next.set("categoryId", value); else next.delete("categoryId");
+          return next;
+        });
+      }} />}
       <AdminDataTable
         title={resource?.tableTitle || `Tableau ${currentRoute.name.toLowerCase()}`}
         description={resource?.tableDescription || currentRoute.summary}

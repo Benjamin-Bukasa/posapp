@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Download, Save, Send } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, requestBlob, requestJson } from "../api/client";
+import InventoryCategoryFilter from "../components/ui/InventoryCategoryFilter";
 import SearchSelect from "../components/ui/SearchSelect";
 import {
   findRouteByPath,
@@ -76,7 +77,8 @@ const renderVariance = (amount) => {
 const AdminInventoryCountPage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const categoryId = searchParams.get("categoryId") || "";
   const createConfig = getCreatePageConfig(location.pathname);
   const editConfig = getEditPageConfig(location.pathname);
   const pageConfig = editConfig || createConfig;
@@ -297,7 +299,7 @@ const AdminInventoryCountPage = () => {
 
   const filteredItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    let rows = session?.items || [];
+    let rows = (session?.items || []).filter((row) => !categoryId || row.product?.categoryId === categoryId);
 
     if (onlyDiscrepancies) {
       rows = rows.filter((row) => Number(row.varianceQuantity || 0) !== 0);
@@ -312,7 +314,7 @@ const AdminInventoryCountPage = () => {
         .toLowerCase()
         .includes(keyword),
     );
-  }, [onlyDiscrepancies, search, session?.items]);
+  }, [categoryId, onlyDiscrepancies, search, session?.items]);
 
   const buildCountPayload = useCallback(() => {
     return (session?.items || []).map((item) => {
@@ -461,7 +463,7 @@ const AdminInventoryCountPage = () => {
     setExporting(format);
     try {
       const blob = await requestBlob(
-        `/api/inventory/sessions/${session.id}/export?export=${format}`,
+        `/api/inventory/sessions/${session.id}/export?export=${format}&categoryId=${encodeURIComponent(categoryId)}`,
         { token: accessToken },
       );
       const baseName = session.code || `inventaire-${session.id}`;
@@ -713,6 +715,11 @@ const AdminInventoryCountPage = () => {
               />
             </div>
 
+            <InventoryCategoryFilter value={categoryId} onChange={(value) => setSearchParams((previous) => {
+              const next = new URLSearchParams(previous);
+              if (value) next.set("categoryId", value); else next.delete("categoryId");
+              return next;
+            })} />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className="inline-flex items-center gap-3 text-sm text-text-secondary">
                 <input

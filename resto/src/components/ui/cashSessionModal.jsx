@@ -17,6 +17,7 @@ const CashSessionModal = ({
   submitting = false,
   onClose,
   onSubmit,
+  extraContent,
 }) => {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -168,6 +169,7 @@ const CashSessionModal = ({
           </div>
         ) : null}
 
+        {extraContent}
         <div>
           <label className="mb-1 block text-sm font-medium text-text-primary">
             {isCloseMode ? "Montant compte" : "Fonds de caisse initial"}

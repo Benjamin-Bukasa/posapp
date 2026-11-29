@@ -39,7 +39,7 @@ const getExpiryStatus = (expiryDate) => {
 };
 
 const listInventory = async (req, res) => {
-  const { storeId, storageZoneId, zoneType, productId, detailed, expiryStatus } = req.query || {};
+  const { storeId, storageZoneId, zoneType, productId, categoryId, detailed, expiryStatus } = req.query || {};
   const { page, pageSize, paginate, sortBy, sortDir, search, exportType } =
     parseListParams(req.query);
   const updatedAtFilter = buildDateRangeFilter(
@@ -61,6 +61,7 @@ const listInventory = async (req, res) => {
         ...(scopedStoreId ? { storeId: scopedStoreId } : {}),
         ...(storageZoneId ? { storageZoneId } : {}),
         ...(productId ? { productId } : {}),
+        ...(categoryId ? { product: { categoryId: String(categoryId), tenantId: req.user.tenantId } } : {}),
       },
       select: {
         storeId: true,
@@ -83,6 +84,7 @@ const listInventory = async (req, res) => {
       storeId: scopedStoreId,
       storageZoneId,
       productId,
+      categoryId,
       search,
     });
 
@@ -179,6 +181,7 @@ const listInventory = async (req, res) => {
     ...(scopedStoreId ? { storeId: scopedStoreId } : {}),
     ...(storageZoneId ? { storageZoneId } : {}),
     ...(productId ? { productId } : {}),
+        ...(categoryId ? { product: { categoryId: String(categoryId), tenantId: req.user.tenantId } } : {}),
     ...(zoneType ? { storageZone: { zoneType } } : {}),
     ...updatedAtFilter,
     ...searchFilter,

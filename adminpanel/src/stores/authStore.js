@@ -1,5 +1,8 @@
 import { create } from "zustand";
 import { translateMessage } from "../utils/translateMessage";
+import { authFetch, isAccessTokenExpired } from "../utils/authSession";
+
+let refreshPromise = null;
 
 const API_URL = import.meta.env.VITE_API_URL || "https://posapp-server.onrender.com";
 const TOKEN_KEY = "adminpanel.token";
@@ -16,7 +19,8 @@ const NETWORK_ERROR_MESSAGES = new Set([
 const parseJson = async (response) => {
   try {
     return await response.json();
-  } catch {
+  } catch (error) {
+    if (["TimeoutError", "AbortError"].includes(error?.name)) throw error;
     return {};
   }
 };
@@ -67,7 +71,7 @@ const isNetworkError = (error) => {
     .trim()
     .toLowerCase();
 
-  return error?.name === "TypeError" || NETWORK_ERROR_MESSAGES.has(message);
+  return ["TypeError", "TimeoutError", "AbortError"].includes(error?.name) || NETWORK_ERROR_MESSAGES.has(message);
 };
 
 const createRequestError = (message, status) => {
@@ -116,34 +120,28 @@ const useAuthStore = create((set, get) => ({
       user,
       accessToken,
       refreshToken: refreshToken || null,
-      isAuthenticated: true,
+      isAuthenticated: false,
       loading: true,
       error: null,
       isInitialized: false,
     });
 
     try {
-      await get().refreshCurrentUser();
-    } catch (error) {
-      if (isNetworkError(error)) {
-        set({ error: getErrorMessage(error, "Connexion impossible.") });
-        return;
-      }
-
-      if (refreshToken) {
-        try {
-          await get().refreshSession();
-          await get().refreshCurrentUser();
-        } catch (refreshError) {
-          if (isNetworkError(refreshError)) {
-            set({ error: getErrorMessage(refreshError, "Connexion impossible.") });
-            return;
-          }
-
-          clearState(set);
-        }
+      if (refreshToken && isAccessTokenExpired(accessToken)) {
+        await get().refreshSession();
       } else {
+        try {
+          await get().refreshCurrentUser();
+        } catch (error) {
+          if (error.status !== 401 || !refreshToken) throw error;
+          await get().refreshSession();
+        }
+      }
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
         clearState(set);
+      } else {
+        set({ isAuthenticated: false, error: getErrorMessage(error, "Connexion impossible. Reessayez.") });
       }
     } finally {
       set({ loading: false, isInitialized: true });
@@ -154,7 +152,7 @@ const useAuthStore = create((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/login`, {
+      const response = await authFetch(`${API_URL}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -191,7 +189,7 @@ const useAuthStore = create((set, get) => ({
         error: null,
       });
 
-      await get().refreshCurrentUser();
+      set({ isInitialized: true });
       return { success: true };
     } catch (error) {
       clearState(set);
@@ -205,7 +203,7 @@ const useAuthStore = create((set, get) => ({
     set({ loading: true, error: null });
 
     try {
-      const response = await fetch(`${API_URL}/api/auth/google`, {
+      const response = await authFetch(`${API_URL}/api/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -241,7 +239,7 @@ const useAuthStore = create((set, get) => ({
         error: null,
       });
 
-      await get().refreshCurrentUser();
+      set({ isInitialized: true });
       return { success: true };
     } catch (error) {
       clearState(set);
@@ -254,39 +252,35 @@ const useAuthStore = create((set, get) => ({
     }
   },
 
-  refreshSession: async () => {
-    const refreshToken = get().refreshToken;
-    if (!refreshToken) {
-      throw new Error("Jeton de rafraichissement manquant.");
-    }
-
-    const response = await fetch(`${API_URL}/api/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-    const data = await parseJson(response);
-
-    if (!response.ok) {
-      throw createRequestError(
-        translateMessage(data.message, "Session expiree."),
-        response.status,
-      );
-    }
-
-    persistAuth({
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      user: get().user,
-    });
-
-    set({
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      isAuthenticated: true,
-    });
-
-    return data;
+  refreshSession: () => {
+    if (refreshPromise) return refreshPromise;
+    refreshPromise = (async () => {
+      const refreshToken = get().refreshToken;
+      if (!refreshToken) throw createRequestError("Session expiree.", 401);
+      const response = await authFetch(API_URL + "/api/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      const data = await parseJson(response);
+      if (!response.ok) {
+        throw createRequestError(translateMessage(data.message, "Session expiree."), response.status);
+      }
+      if (!hasAdminAccess(data.user?.role)) {
+        throw createRequestError("Acces admin reserve aux administrateurs.", 403);
+      }
+      if (get().refreshToken !== refreshToken) throw new Error("Session remplacee.");
+      persistAuth(data);
+      set({
+        user: data.user,
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        isAuthenticated: true,
+        error: null,
+      });
+      return data;
+    })().finally(() => { refreshPromise = null; });
+    return refreshPromise;
   },
 
   refreshCurrentUser: async () => {
@@ -295,7 +289,7 @@ const useAuthStore = create((set, get) => ({
       throw new Error("Session manquante.");
     }
 
-    const response = await fetch(`${API_URL}/api/users/${user.id}`, {
+    const response = await authFetch(`${API_URL}/api/users/${user.id}`, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
@@ -310,7 +304,7 @@ const useAuthStore = create((set, get) => ({
     }
 
     if (!hasAdminAccess(data.role)) {
-      throw new Error("Acces admin reserve aux administrateurs.");
+      throw createRequestError("Acces admin reserve aux administrateurs.", 403);
     }
 
     const nextUser = { ...user, ...data };
@@ -334,7 +328,7 @@ const useAuthStore = create((set, get) => ({
 
     try {
       if (refreshToken) {
-        await fetch(`${API_URL}/api/auth/logout`, {
+        await authFetch(`${API_URL}/api/auth/logout`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refreshToken }),

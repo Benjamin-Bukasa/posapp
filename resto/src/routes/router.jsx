@@ -1,3 +1,5 @@
+import RestaurantKitchen from "../pages/RestaurantKitchen";
+import RestaurantShiftReport from "../pages/RestaurantShiftReport";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import MainLayout from "../layouts/MainLayout";
 import ProtectedRoute from "./ProtectedRoute";
@@ -44,9 +46,10 @@ const protectedRoutes = [
         path: "/",
         element: <MainLayout />,
         children: [
-          { index: true, element: <Navigate to="/counter" replace /> },
+          { index: true, element: <Navigate to="/counter?view=tables" replace /> },
           { path: "dashboard", element: <Dashboard /> },
           { path: "counter", element: <Counter /> },
+          {path:"kitchen",element:<RestaurantKitchen/>},{path:"shift-report",element:<RestaurantShiftReport/>},
           { path: "customers", element: <Customers /> },
           { path: "orders", element: <Orders /> },
           { path: "payments", element: <Payments /> },

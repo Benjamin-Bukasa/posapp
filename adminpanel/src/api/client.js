@@ -1,5 +1,6 @@
 import { translateMessage } from "../utils/translateMessage";
 import useAuthStore from "../stores/authStore";
+import { isAccessTokenExpired } from "../utils/authSession";
 
 export const API_URL = import.meta.env.VITE_API_URL || "https://posapp-server.onrender.com";
 
@@ -95,6 +96,10 @@ const performRequest = async (
   buildResponse,
   { token, retryOn401 = true } = {},
 ) => {
+  if (token && retryOn401 && token === useAuthStore.getState().accessToken && isAccessTokenExpired(token)) {
+    const refreshed = await refreshAccessToken();
+    token = refreshed.accessToken;
+  }
   const response = await buildResponse(token);
 
   if (response.status !== 401 || !retryOn401 || !token) {

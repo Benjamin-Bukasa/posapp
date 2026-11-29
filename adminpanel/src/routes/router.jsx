@@ -1,3 +1,4 @@
+import RestaurantSettingsPage from "../pages/RestaurantSettingsPage";
 import {
   ArrowDownToLine,
   ArrowLeftRight,
@@ -41,6 +42,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import { API_URL } from "../api/client";
 import MainLayout from "../layouts/MainLayout";
 import Dashboard from "../pages/Dashboard";
+import RestaurantTablesPage from "../pages/RestaurantTablesPage";
 import AdminResourcePage from "../pages/AdminResourcePage";
 import AdminCreatePage from "../pages/AdminCreatePage";
 import AdminDetailPage from "../pages/AdminDetailPage";
@@ -350,6 +352,8 @@ export const sidebarSections = [
     title: "Exploitation",
     items: [
       dashboardMeta,
+      leaf({id:"restaurant-settings",name:"Service restaurant",path:"/restaurant/settings",link:"restaurant-settings",icon:Store,summary:"Options, activités et validations responsables",sectionLabel:"Exploitation",requiredPermissions:["restaurant.configure"]}),
+      leaf({id:"restaurant-tables",name:"Tables restaurant",path:"/restaurant/tables",link:"restaurant-tables",icon:Store,summary:"Numeros de table proposes aux caissiers",sectionLabel:"Exploitation",requiredPermissions:["restaurant.manage_tables"]}),
       {
         id: "commande",
         name: "Commande",
@@ -5489,7 +5493,7 @@ const workspaceRoutes = allRouteMeta
   )
   .map((item) => ({
     path: item.path.slice(1),
-    element: <AdminResourcePage />,
+    element: item.path === "/restaurant/settings" ? <RestaurantSettingsPage/> : item.path === "/restaurant/tables" ? <RestaurantTablesPage /> : <AdminResourcePage />,
   }));
 
 const createRoutes = Object.values(createPageCatalog).map((item) => ({

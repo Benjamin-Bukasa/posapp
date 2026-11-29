@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -38,7 +38,6 @@ import RestaurantCashierControls, {
 } from "../components/ui/restaurantCashierControls";
 import RestaurantClosureControl from "../components/ui/restaurantClosureControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
-import { ticketSignature } from "../utils/restaurantService";
 import useToastStore from "../stores/toastStore";
 import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
 import {
@@ -48,7 +47,10 @@ import {
 import { changeQuantity, filterMenu, serviceGroup } from "../utils/restaurant";
 import { convertToPrimaryAmount, formatPrimaryAmount } from "../utils/currency";
 import { hasAnyPermission } from "../utils/permissions";
-import PaymentModal from "../components/ui/paymentModal";
+import RestaurantPaymentModal from "../components/ui/restaurantPaymentModal";
+import RestaurantApprovalModal from "../components/ui/restaurantApprovalModal";
+import RestaurantFloorPlan from "../components/ui/restaurantFloorPlan";
+import RestaurantOptionsModal from "../components/ui/restaurantOptionsModal";
 import Modal from "../components/ui/modal";
 import CashSessionModal from "../components/ui/cashSessionModal";
 
@@ -91,10 +93,17 @@ export default function CounterList() {
   const showToast = useToastStore((state) => state.showToast);
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [tables, setTables] = useState([]);
+  const [tables, setTables] = useState(workspace?.cachedTables || []);
   const [cashOpen, setCashOpen] = useState(false);
   const [openingCash, setOpeningCash] = useState(false);
-  const [cashSession, setCashSession] = useState(null);
+  const [cashSession, setCashSession] = useState(
+    workspace?.lastCashSession || null,
+  );
+  const [configuration, setConfiguration] = useState(
+    workspace?.configuration || { options: {} },
+  );
+  const [optionsProduct, setOptionsProduct] = useState(null);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
   const [search, setSearch] = useState("");
@@ -107,7 +116,6 @@ export default function CounterList() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [ticketName, setTicketName] = useState("");
   const [clearOpen, setClearOpen] = useState(false);
-  const submitting = useRef(false);
   const { products, loading, refresh } = useProductsData({
     storageZoneId: cashSession?.storageZoneId || "__cash_session_required__",
   });
@@ -137,9 +145,11 @@ export default function CounterList() {
         .filter((value) => value && value !== "N/A"),
     ),
   ];
-  const visibleProducts = filterMenu(products, category, family, search).filter(
-    (item) => !availableOnly || Number(item.quantity) > 0,
-  );
+  const visibleProducts = filterMenu(products, category, family, search)
+    .filter(
+      (item) => !favoritesOnly || workspace?.favoriteIds?.includes(item.id),
+    )
+    .filter((item) => !availableOnly || Number(item.quantity) > 0);
   const money = (amount) => formatPrimaryAmount(amount, settings);
   const price = (item) =>
     convertToPrimaryAmount(item.price, item.currencyCode, settings);
@@ -160,7 +170,8 @@ export default function CounterList() {
   const editable =
     can(ticket?.serverId ? "update" : "create") &&
     (!ticket?.status || ticket.status === "UNPAID") &&
-    ticket?.billState !== "ISSUED";
+    ticket?.billState !== "ISSUED" &&
+    !workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id);
   const cancelable =
     can("cancel") &&
     (!ticket?.status || ticket.status === "UNPAID") &&
@@ -185,14 +196,19 @@ export default function CounterList() {
     setSessionLoading(true);
     setSessionError("");
     try {
-      setCashSession(await apiGet("/api/cash-sessions/current"));
+      const session = await apiGet("/api/cash-sessions/current");
+      setCashSession(session);
+      update(scope, (state) => ({ ...state, lastCashSession: session }));
     } catch (error) {
-      setCashSession(null);
+      if (error.status) {
+        setCashSession(null);
+        update(scope, (state) => ({ ...state, lastCashSession: null }));
+      }
       if (error.status !== 404) setSessionError(error.message);
     } finally {
       setSessionLoading(false);
     }
-  }, []);
+  }, [scope, update]);
   useEffect(() => {
     loadSession();
   }, [loadSession]);
@@ -212,7 +228,11 @@ export default function CounterList() {
         (user?.storeId ? "?storeId=" + encodeURIComponent(user.storeId) : ""),
     )
       .then((data) => {
-        if (active) setTables(Array.isArray(data) ? data : []);
+        if (active) {
+          const rows = Array.isArray(data) ? data : [];
+          setTables(rows);
+          update(scope, (state) => ({ ...state, cachedTables: rows }));
+        }
       })
       .catch((error) => {
         if (active)
@@ -225,8 +245,45 @@ export default function CounterList() {
     return () => {
       active = false;
     };
-  }, [user?.storeId, scope, showToast]);
+  }, [user?.storeId, scope, showToast, update]);
+  useEffect(() => {
+    let active = true;
+    apiGet("/api/restaurant/configuration")
+      .then((result) => {
+        if (active) {
+          setConfiguration(result);
+          update(scope, (state) => ({ ...state, configuration: result }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scope, update]);
   const changeItem = (product, delta) => {
+    if (
+      delta > 0 &&
+      !product.lineId &&
+      !product.optionIds &&
+      configuration.options?.[product.id]?.length
+    ) {
+      setOptionsProduct(product);
+      return;
+    }
+    if (delta < 0 && !product.lineId) {
+      const existing = items.find(
+        (item) =>
+          item.id === product.id && serviceGroup(item) === selectedGroup,
+      );
+      if (existing) product = { ...existing, quantity: product.quantity };
+    }
+    const consumed = items
+      .filter((item) => item.id === product.id)
+      .reduce((sum, item) => sum + (item.stockConsumedQuantity || 0), 0);
+    product = {
+      ...product,
+      quantity: Number(product.quantity || 0) + consumed,
+    };
     if (
       !matchesSalesCategory(product) ||
       !editable ||
@@ -284,18 +341,13 @@ export default function CounterList() {
       (ticket?.status && ticket.status !== "UNPAID")
     )
       return;
-    const invalid = items.find((item) => {
-      const current = products.find((product) => product.id === item.id);
-      return (
-        !current ||
-        !current.hasTechnicalSheet ||
-        Number(current.quantity) < item.cartQty
-      );
-    });
-    if (invalid) {
+    if (
+      !navigator.onLine ||
+      workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id)
+    ) {
       showToast({
-        title: "Vérifiez le ticket",
-        message: `Le stock ou la fiche technique de « ${invalid.product} » a changé. Ajustez la quantité.`,
+        title: "Connexion requise",
+        message: "Synchronisez la commande avant le règlement.",
         variant: "warning",
       });
       return;
@@ -309,65 +361,6 @@ export default function CounterList() {
       setPaymentOpen(true);
     } catch {
       /* error shown by service */
-    }
-  };
-  const confirmSale = async (payment) => {
-    if (submitting.current) return;
-    const current = service.current();
-    if (
-      !current?.serverId ||
-      current.status !== "UNPAID" ||
-      current.billState !== "ISSUED" ||
-      current.savedSignature !== ticketSignature(current)
-    ) {
-      showToast({
-        title: "Addition à actualiser",
-        message: "Enregistrez la commande avant de régler.",
-        variant: "warning",
-      });
-      return;
-    }
-    submitting.current = true;
-    try {
-      const order = await apiPost("/api/orders", {
-        salesCategoryId: SALES_CATEGORY.id || undefined,
-        salesCategoryName: SALES_CATEGORY.name || undefined,
-        restaurantOrderId: current.serverId,
-        restaurantRevision: current.revision,
-        customerId: payment.customer?.id || undefined,
-        paymentMethod: payment.method,
-        amountReceived: payment.amount,
-        originalAmountReceived: payment.originalAmountReceived,
-        paymentCurrencyCode: payment.paymentCurrencyCode,
-        loyaltyPointsUsed: payment.loyaltyPointsUsed || 0,
-        discountAmount: Number(current.discountAmount || 0),
-        discountReason: current.discountReason || "",
-        reference: current.name + " - " + current.mode,
-        items: current.items.map((item) => ({
-          productId: item.id,
-          quantity: item.cartQty,
-          isGift: Boolean(item.isGift),
-          giftReasonType: item.isGift ? "MANUAL" : undefined,
-          giftReasonNote: item.giftReasonNote || "",
-        })),
-      });
-      setPaymentOpen(false);
-      setMobileCartOpen(false);
-      showToast({
-        title: "Addition réglée",
-        message: money(Number(order.total)),
-        variant: "success",
-      });
-      await service.safePrint(current.serverId);
-    } catch (error) {
-      showToast({
-        title: "Paiement non confirmé",
-        message: error.message,
-        variant: "danger",
-      });
-    } finally {
-      submitting.current = false;
-      await Promise.all([service.refreshOrders(), refresh(), loadSession()]);
     }
   };
 
@@ -425,6 +418,57 @@ export default function CounterList() {
             Imprimantes
           </button>
         </header>
+        <div className="restaurant-sync-banner" role="status">
+          {service.online
+            ? "Connexion serveur"
+            : "Hors connexion · catalogue en mémoire"}{" "}
+          · {workspace?.pendingOperations?.length || 0} envoi(s) en attente{" "}
+          <button
+            disabled={service.busy || !navigator.onLine}
+            onClick={() =>
+              service.syncPending().catch((error) =>
+                showToast({
+                  title: "Synchronisation",
+                  message: error.message,
+                  variant: "warning",
+                }),
+              )
+            }
+          >
+            Synchroniser
+          </button>
+          {workspace?.pendingOperations
+            ?.filter((item) => item.error)
+            .map((item) => (
+              <p key={item.id}>
+                {item.error}
+                {item.conflict
+                  ? " · Rechargez la version serveur pour comparer avant une correction manuelle."
+                  : ""}
+                {item.conflict && (
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Abandonner cet envoi en conflit et recharger la commande serveur ?",
+                        )
+                      ) {
+                        update(scope, (state) => ({
+                          ...state,
+                          pendingOperations: state.pendingOperations.filter(
+                            (entry) => entry.id !== item.id,
+                          ),
+                        }));
+                        service.refreshOrders({ discard: true });
+                      }
+                    }}
+                  >
+                    Abandonner cet envoi et recharger
+                  </button>
+                )}
+              </p>
+            ))}
+        </div>
         <div className="activity-picker">
           <span>
             <Flower2 size={16} /> {category.name}
@@ -432,6 +476,13 @@ export default function CounterList() {
           <small>Catégorie gérée dans l’administration</small>
         </div>
         <div className="menu-category-strip" aria-label="Familles de produits">
+          <button
+            className={`category-tile ${favoritesOnly ? "selected" : ""}`}
+            onClick={() => setFavoritesOnly(!favoritesOnly)}
+          >
+            <span>★</span>
+            <strong>Favoris</strong>
+          </button>
           <button
             className={`category-tile ${!family ? "selected" : ""}`}
             onClick={() => setFamily("")}
@@ -563,6 +614,25 @@ export default function CounterList() {
                         : product.family}
                     </p>
                     <h3>{product.product}</h3>
+                    <button
+                      className="restaurant-favorite"
+                      aria-label={"Favori " + product.product}
+                      aria-pressed={Boolean(
+                        workspace?.favoriteIds?.includes(product.id),
+                      )}
+                      onClick={() =>
+                        update(scope, (state) => ({
+                          ...state,
+                          favoriteIds: state.favoriteIds?.includes(product.id)
+                            ? state.favoriteIds.filter(
+                                (id) => id !== product.id,
+                              )
+                            : [...(state.favoriteIds || []), product.id],
+                        }))
+                      }
+                    >
+                      {workspace?.favoriteIds?.includes(product.id) ? "★" : "☆"}
+                    </button>
                     <div className="product-price">
                       <strong>{money(price(product))}</strong>
                       <span>
@@ -728,6 +798,22 @@ export default function CounterList() {
             }));
           }}
         />
+        {ticket?.items.some((item) => item.stockConsumedQuantity > 0) && (
+          <label className="resto-field">
+            Motif de correction / perte
+            <input
+              value={ticket.wasteReason || ""}
+              disabled={!editable}
+              onChange={(e) =>
+                patchTicket((current) => ({
+                  ...current,
+                  wasteReason: e.target.value,
+                }))
+              }
+              placeholder="Obligatoire si un plat préparé est retiré"
+            />
+          </label>
+        )}
         <div className="order-section-heading">
           <span>
             Votre sélection <small>{count}</small>
@@ -783,6 +869,13 @@ export default function CounterList() {
                     </div>
                     <div className="order-line-detail">
                       <h3>{item.product}</h3>
+                      {item.options?.length > 0 && (
+                        <small>
+                          {item.options
+                            .map((option) => option.label)
+                            .join(", ")}
+                        </small>
+                      )}
                       <span className="line-unit-price">
                         {money(price(item))}
                       </span>
@@ -1005,19 +1098,47 @@ export default function CounterList() {
         open={printersOpen}
         onClose={() => setPrintersOpen(false)}
       />
-      <PaymentModal
-        isOpen={paymentOpen}
-        onClose={() => {
-          if (!submitting.current) setPaymentOpen(false);
-        }}
-        cartItems={items}
-        totalAmount={total}
-        discountAmount={Number(ticket?.discountAmount || 0)}
-        discountReason={ticket?.discountReason || ""}
-        currencySettings={settings}
-        cashSession={cashSession}
+      <RestaurantPaymentModal
+        open={paymentOpen}
         initialMethod={paymentMethod}
-        onConfirm={confirmSale}
+        ticket={ticket}
+        scope={scope}
+        onClose={() => setPaymentOpen(false)}
+        onSettled={async (result) => {
+          service.apply(result.order);
+          await service.safePrint(result.order.id);
+          await Promise.all([
+            service.refreshOrders(),
+            refresh(),
+            loadSession(),
+          ]);
+        }}
+      />
+      <RestaurantApprovalModal />
+      <RestaurantOptionsModal
+        key={optionsProduct?.id || "options"}
+        product={optionsProduct}
+        definitions={configuration.options?.[optionsProduct?.id] || []}
+        onClose={() => setOptionsProduct(null)}
+        onConfirm={({ optionIds, note }) => {
+          const definitions = configuration.options?.[optionsProduct.id] || [],
+            options = definitions.filter((option) =>
+              optionIds.includes(option.id),
+            );
+          changeItem(
+            {
+              ...optionsProduct,
+              optionIds,
+              options,
+              note,
+              price:
+                Number(optionsProduct.price) +
+                options.reduce((sum, item) => sum + Number(item.price || 0), 0),
+            },
+            1,
+          );
+          setOptionsProduct(null);
+        }}
       />
       <Modal
         isOpen={renameOpen}
@@ -1075,40 +1196,64 @@ export default function CounterList() {
               <X size={20} />
             </Link>
           </div>
-          <div className="table-cards">
-            {workspace?.tickets.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  update(scope, (state) => ({ ...state, activeId: item.id }));
-                  navigate("/counter");
-                }}
-              >
-                <Armchair size={30} />
-                <h3>{item.name}</h3>
-                <p>
-                  {item.status === "PAID"
-                    ? "Addition reglee"
-                    : item.status === "CANCELED"
-                      ? "Commande annulee"
-                      : item.serverId
-                        ? "A regler"
-                        : item.items.length
-                          ? "Brouillon"
-                          : "Disponible"}
-                </p>
-                <small>
-                  {item.mode} ·{" "}
-                  {item.items.reduce((sum, line) => sum + line.cartQty, 0)}{" "}
-                  articles
-                </small>
+          {params.get("view") === "tables" ? (
+            <RestaurantFloorPlan
+              tables={tables}
+              tickets={workspace?.tickets || []}
+              onOpen={(table, order) => {
+                if (order) {
+                  update(scope, (state) => ({ ...state, activeId: order.id }));
+                } else {
+                  if (!can("create") || !can("tables")) return;
+                  const next = {
+                    ...newTicket("Table " + table.number),
+                    tableId: table.id,
+                  };
+                  update(scope, (state) => ({
+                    ...state,
+                    activeId: next.id,
+                    tickets: [...state.tickets, next],
+                  }));
+                }
+                navigate("/counter");
+              }}
+            />
+          ) : (
+            <div className="table-cards">
+              {workspace?.tickets.map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    update(scope, (state) => ({ ...state, activeId: item.id }));
+                    navigate("/counter");
+                  }}
+                >
+                  <Armchair size={30} />
+                  <h3>{item.name}</h3>
+                  <p>
+                    {item.status === "PAID"
+                      ? "Addition reglee"
+                      : item.status === "CANCELED"
+                        ? "Commande annulee"
+                        : item.serverId
+                          ? "A regler"
+                          : item.items.length
+                            ? "Brouillon"
+                            : "Disponible"}
+                  </p>
+                  <small>
+                    {item.mode} ·{" "}
+                    {item.items.reduce((sum, line) => sum + line.cartQty, 0)}{" "}
+                    articles
+                  </small>
+                </button>
+              ))}
+              <button className="new-table" onClick={addTicket}>
+                <Plus size={30} />
+                <h3>Nouveau ticket</h3>
               </button>
-            ))}
-            <button className="new-table" onClick={addTicket}>
-              <Plus size={30} />
-              <h3>Nouveau ticket</h3>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

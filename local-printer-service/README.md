@@ -141,3 +141,11 @@ La prochaine etape sera de :
 - le lancer comme un vrai poste caisse
 - tester `GET /printers`
 - tester `POST /print`
+
+## Restaurant: envois nommés et reprise d’impression
+
+La nouvelle caisse restaurant transmet `jobId` et `printerName` à `/print`. Pour ces tickets, le nom d’imprimante est obligatoire. Une même passerelle réutilise l’accusé de soumission d’un `jobId` déjà accepté au lieu de le renvoyer à Windows. Le journal est conservé dans `.posapp-printer-jobs` sous le compte Windows qui lance le service, ou dans `PRINT_JOBS_DIR` si ce chemin est configuré.
+
+Un changement de contenu ou d’imprimante pour le même ticket est refusé. Si le service s’arrête entre la soumission et sa confirmation, une reprise automatique est bloquée : vérifier d’abord l’imprimante, puis confirmer une réimpression depuis la caisse. Les anciennes requêtes sans `jobId` restent compatibles.
+
+Après une mise à jour de ce code, redémarrer le service ou reconstruire/réinstaller l’exécutable utilisé sur le PC. Aucune impression physique n’est lancée par les tests `node --test print-job-ledger.test.cjs`.

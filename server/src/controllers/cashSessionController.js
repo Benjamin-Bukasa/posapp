@@ -89,6 +89,7 @@ const listCashSessionOrderIds = async ({ tenantId, sessionId }) => {
       WHERE link."tenantId" = $1
         AND link."cashSessionId" = $2
         AND "order"."tenantId" = $1
+        AND NOT EXISTS (SELECT 1 FROM "restaurantOrders" r WHERE r."paidOrderId"=payment."orderId" AND r."tenantId"=$1 AND (r."status"<>'PAID' OR COALESCE((SELECT settlement."cashSessionId" FROM "restaurantSettlements" settlement WHERE settlement."orderId"=r."id" AND settlement."tenantId"=$1 ORDER BY settlement."createdAt" DESC LIMIT 1),$2)<>$2))
     `,
     tenantId,
     sessionId,
@@ -154,6 +155,7 @@ const aggregateClosureItems = (orders = [], { includeCanceled = false } = {}) =>
 
   (orders || []).forEach((order) => {
     const isCanceled = order?.status === "CANCELED";
+    if(!isCanceled && order?.status!=="PAID")return;
     if (includeCanceled !== isCanceled) {
       return;
     }
@@ -204,7 +206,7 @@ const buildClosureReport = ({
     0,
   );
   const sourceSessions = session ? [session] : sessions;
-  const soldOrderCount = (orders || []).filter((order) => order.status !== "CANCELED").length;
+  const soldOrderCount = (orders || []).filter((order) => order.status === "PAID").length;
   const canceledOrderCount = (orders || []).filter((order) => order.status === "CANCELED").length;
 
   return {
@@ -554,7 +556,7 @@ const close = async (req, res) => {
       tenantId: req.user.tenantId,
       sessionId: req.params.id,
       countedCash,
-      closingNote,
+      closingNote,restaurantContext:{user:req.user,body:req.body || {}},
     });
     const { stockAudit, giftHistory } = await loadSessionClosureInsights(
       req.user.tenantId,
@@ -923,7 +925,70 @@ const addMovement = async (req, res) => {
   }
 };
 
+const getDetailedClosureReport = async (req, res) => {
+  const session = await getCashSessionById({
+    tenantId: req.user.tenantId,
+    sessionId: req.params.id,
+  });
+  if (!session || session.storeId !== req.user.storeId)
+    return res
+      .status(404)
+      .json({ message: "Cloture introuvable pour cette boutique." });
+  if (session.status !== "CLOSED")
+    return res
+      .status(409)
+      .json({
+        message:
+          "La caisse doit etre cloturee avant impression du ticket final.",
+      });
+  const ids = await listCashSessionOrderIds({
+    tenantId: req.user.tenantId,
+    sessionId: session.id,
+  });
+  const orders = await loadOrdersForClosureReport({
+    tenantId: req.user.tenantId,
+    orderIds: ids,
+  });
+  const currency = await loadTenantCurrencySettings(prisma, req.user.tenantId);
+  const report = buildClosureReport({
+    type: "CASHIER",
+    currencyCode: currency.primaryCurrencyCode,
+    orders,
+    session,
+    businessName: req.user.tenantName || "POSapp",
+    storeName: session.storeName || orders[0]?.store?.name || "",
+    cashierName: session.userName || buildDisplayName(req.user),
+  });
+  const restaurantOrders = ids.length
+    ? await prisma.$queryRawUnsafe(
+        'SELECT "name","covers","items","discountAmount" FROM "restaurantOrders" WHERE "tenantId"=$1 AND "storeId"=$2 AND "paidOrderId"=ANY($3::text[])',
+        req.user.tenantId,
+        session.storeId,
+        ids,
+      )
+    : [];
+  report.generatedAt = session.closedAt || report.generatedAt;
+  report.restaurant = {
+    covers: restaurantOrders.reduce((sum, order) => sum + order.covers, 0),
+    discountTotal: orders
+      .filter((order) => order.status !== "CANCELED")
+      .reduce((sum, order) => sum + Number(order.discountAmount || 0), 0),
+    giftedItems: restaurantOrders.flatMap((order) =>
+      order.items
+        .filter((item) => item.isGift)
+        .map((item) => ({
+          product: item.product,
+          quantity: item.quantity,
+          reason: item.giftReasonNote,
+          table: order.name,
+        })),
+    ),
+  };
+  report.platform=await require("../services/restaurantReportService").report(req.user,session.id);
+  return res.json(report);
+};
 module.exports = {
+  getDetailedClosureReport,
   getCurrent,
   getById,
   open,

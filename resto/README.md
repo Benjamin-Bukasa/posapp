@@ -112,7 +112,7 @@ La commande de cuisine est distincte du paiement :
 5. **Annuler** est autorisé tant que l’addition n’a pas été lancée, y compris après service. Un motif est obligatoire pour une commande enregistrée. Après lancement, **Annuler l’addition** avec un motif et le droit dédié réouvre les corrections avant règlement.
 6. **Addition** fige la commande et imprime une addition non réglée à la caisse. **Encaisser la commande** utilise le paiement existant et produit la facture réglée uniquement à la caisse. Le serveur verrouille la commande pendant le paiement et refuse une seconde vente ou une modification concurrente.
 
-Les tickets non envoyés restent locaux. Après envoi, les commandes sont partagées entre les postes de la même boutique et actualisées périodiquement. Les modifications concurrentes sont détectées ; rechargez la version serveur avant de reprendre. Les ventes et consommations de stock sont enregistrées au règlement selon le fonctionnement existant ; l’envoi cuisine ne réserve pas le stock.
+Les tickets non envoyés restent locaux. Après envoi, les commandes sont partagées entre les postes de la même boutique et actualisées périodiquement. Les modifications concurrentes sont détectées ; rechargez la version serveur avant de reprendre. Les ventes et règlements suivent le parcours restaurant décrit ci-dessous. Le stock est débité à la préparation, ou au premier règlement si celui-ci intervient avant la préparation.
 
 ### Configuration des deux imprimantes
 
@@ -187,3 +187,61 @@ Conserver aussi les droits de caisse existants `cash_sessions.open` et `cash_ses
 **Clôturer la caisse** enregistre le comptage et propose le ticket détaillé à la destination **Caisse** : articles vendus, quantités, prix, annulations de ventes, encaissements cash/non cash, fonds initial, mouvements, espèces théoriques/comptées, écart, couverts, réductions et articles offerts. Un échec d’impression conserve la clôture et propose **Imprimer la clôture en attente**, y compris après rechargement sur le même poste. Un duplicata demande confirmation. Les commandes restaurant annulées avant paiement restent dans l’historique des commandes ; elles ne constituent pas des ventes de la clôture.
 
 Validation : tests Node de règles et tickets, migrations et transactions sur PostgreSQL isolé (PGlite), parcours Edge avec API et imprimantes simulées. Aucune migration réelle ni impression physique n’est exécutée par ces vérifications.
+
+## Restaurant : salle, cuisine, règlements et clôture
+
+La migration `20261126190000_restaurant_platform` complète les deux migrations restaurant précédentes. Elle ajoute les options et contrôles, les affectations d’activité, les validations responsables, le journal des règlements, les pertes et les rapports de clôture figés. Elle marque les anciennes ventes restaurant déjà payées comme consommées pour éviter un second débit de stock en cuisine.
+
+Après déploiement du code, depuis `server/` :
+
+```powershell
+npm.cmd ci
+npx.cmd prisma migrate deploy
+npm.cmd run test:restaurant
+```
+
+Les tests restaurant utilisent une base PostgreSQL embarquée et des adaptateurs isolés ; ils ne se connectent pas à la base déclarée dans `.env`. Redéployer ensuite `adminpanel` et `resto`. Les anciennes interfaces restaurant doivent être mises à jour avec le serveur : leurs règlements passent désormais par `/api/restaurant/orders/:id/settlements`, et non par la création de vente générique.
+
+### Configuration dans l’admin
+
+- **Service restaurant** : choisir l’activité restaurant, définir le montant de remise nécessitant un responsable, activer les validations des offerts et des retraits de plats préparés.
+- **Options des articles** : choisir l’article puis ajouter ses cuissons, accompagnements ou suppléments. Les groupes peuvent être obligatoires et n’autoriser qu’un choix. Les prix sont exprimés dans la devise de l’article. Les options modifient le prix et les instructions ; la consommation de stock suit la fiche technique de l’article.
+- **Affectations** : choisir les catégories autorisées par utilisateur. Une liste vide conserve l’accès selon les autres droits ; une liste renseignée est contrôlée sur le serveur. La catégorie restaurant de la boutique complète ces affectations sur les routes restaurant. Les autres caisses continuent de sélectionner leur propre catégorie de déploiement.
+- **Responsables** : attribuer la permission de validation, puis configurer un code de 6 à 12 chiffres. Le code est haché côté serveur et n’est jamais renvoyé à la caisse. Cinq tentatives échouées entraînent une attente de cinq minutes.
+- **Tables restaurant** : renseigner salle, numéro, capacité et position sur le plan. La position 0/0 laisse le placement automatique. Sur mobile, le plan utilise une grille adaptée.
+
+Le compte administrateur doit être rattaché à la boutique à configurer. Les nouvelles permissions du module Restaurant sont :
+
+| Permission | Usage |
+|---|---|
+| `restaurant.configure` | Options, seuils, affectations et configuration restaurant |
+| `restaurant.approve` | Autoriser les opérations sensibles ; nécessaire aussi pour gérer les codes responsables |
+| `restaurant.kitchen` | Consulter la cuisine et faire avancer les préparations |
+| `restaurant.reports` | Consulter les rapports de service |
+| `restaurant.handover` | Clôturer avec passation explicite des additions ouvertes |
+
+Les droits de prise de commande, modification, annulation, remise, offert, règlement, impression et clôture restent nécessaires selon les actions. Un responsable déjà autorisé peut effectuer directement ses opérations ; un caissier soumis au contrôle doit sélectionner un responsable et lui faire saisir son code. L’autorisation est limitée à l’action, la commande, la version et les valeurs demandées, pendant deux minutes et pour un usage unique.
+
+### Parcours de service
+
+1. **Tables & tickets** ouvre le plan de salle. Les tables indiquent disponibilité, couverts, serveur, temps écoulé, plats prêts et addition demandée. Cliquer une table ouvre son ticket ou prépare une nouvelle commande sur ce numéro.
+2. Les favoris accélèrent la recherche. Les options apparaissent avant l’ajout au ticket ; leur prix est recalculé et validé sur le serveur. Le bouton **À suivre** sépare les services.
+3. **Cuisine** affiche les groupes reçus et les suites en attente. Les états sont **Reçu → En préparation → Prêt → Servi**. Les suites sont lancées depuis la salle. Un changement de version impose l’actualisation, pour éviter les actions simultanées contradictoires.
+4. Les ingrédients sont débités une seule fois lors du début de préparation, ou au premier règlement si le client paie avant la préparation. Les recettes utilisent les unités entières de stock existantes, par exemple les grammes. Le retrait d’une quantité déjà préparée exige un motif de perte : le stock n’est pas artificiellement restitué. Le transfert d’articles conserve leur consommation déjà enregistrée.
+5. **Règlement** propose montant libre, part par personne, articles sélectionnés et plusieurs moyens de paiement. Les espèces reçues et la monnaie rendue sont distinguées du montant encaissé. La devise est celle de la caisse. Une addition reste impayée jusqu’au solde nul ; dès le premier règlement, elle est figée. Le paiement par article n’est plus proposé après un versement libre, car ce versement n’identifie pas les articles déjà réglés.
+6. Après une réponse réseau incertaine, **Vérifier sur le serveur** recherche le règlement enregistré. La reprise conserve le même identifiant ; elle ne crée pas un second encaissement. Les bons de règlement partiel indiquent le reçu cumulé et le reste à payer. Les cartes et Mobile Money enregistrent ici le moyen choisi, sans déclencher un terminal bancaire ou un opérateur externe.
+7. **Rapport de service** est provisoire pendant l’ouverture. Il montre encaissements, soldes ouverts, remises, offerts, pertes et contrôles. La clôture définitive fige son rapport. Le contrôle des additions ouvertes, le comptage et la capture du rapport font partie de la même transaction. Une passation nécessite le droit dédié et un motif. Les acomptes restent dans les encaissements de leur session ; la facture complète est rattachée à la session de son dernier règlement.
+
+### Coupures et reprise
+
+Après un premier chargement réussi, la version compilée conserve son interface, le dernier catalogue, les tables et les brouillons de l’opérateur sur ce poste. Les commandes peuvent être préparées hors connexion. Les stocks affichés restent les dernières valeurs connues.
+
+**Envoyer en cuisine** sans confirmation réseau place la commande dans une file locale visible ; cela ne signifie pas que la cuisine l’a reçue. Au retour de la connexion, utiliser **Synchroniser**. Les identifiants stables empêchent un double enregistrement. Les conflits sont signalés et demandent un choix explicite avant d’abandonner la version locale. Les autorisations responsables sont redemandées si nécessaire.
+
+L’encaissement et les actions cuisine exigent une confirmation du serveur. Aucune caisse ne marque un paiement réussi simplement parce qu’il a été saisi hors connexion. Les impressions conservent la séparation Cuisine/Caisse et le journal anti-doublon de la passerelle locale.
+
+Le cache de l’interface est installé en production sur HTTPS ou en local sur localhost ; il n’est pas activé par le serveur de développement Vite. Une nouvelle version attend la fermeture des anciens onglets, afin de ne pas recharger une caisse pendant une saisie. Fermer puis rouvrir les onglets après une mise à jour en fin de service.
+
+### Vérifications
+
+Les tests permanents du serveur couvrent les règles de montants, les choix d’options, les signatures d’approbation, les versions concurrentes, les migrations, le stock consommé une fois, les pertes, les règlements partiels/mixtes, les reprises et la clôture atomique. Les tests de `resto` vérifient aussi les variantes d’articles et les tickets. Les parcours salle, cuisine, admin et coupure complète ont été contrôlés dans Edge avec des services simulés. Les imprimantes physiques restent à vérifier sur place.

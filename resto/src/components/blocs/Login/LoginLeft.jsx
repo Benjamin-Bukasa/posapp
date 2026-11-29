@@ -1,3 +1,4 @@
+import {restaurantLanding} from "../../../utils/restaurantLanding";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
@@ -59,7 +60,7 @@ const LoginLeft = () => {
         message: "Bienvenue dans POSapp.",
         variant: "success",
       });
-      navigate("/counter");
+      navigate(restaurantLanding(useAuthStore.getState().user));
       return;
     }
 
@@ -79,7 +80,7 @@ const LoginLeft = () => {
         message: "Bienvenue dans POSapp.",
         variant: "success",
       });
-      navigate("/counter");
+      navigate(restaurantLanding(useAuthStore.getState().user));
       return;
     }
 

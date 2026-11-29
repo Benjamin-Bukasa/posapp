@@ -178,11 +178,13 @@ const list = async (req, res) => {
   await ensureInventorySessionTables();
   const { page, pageSize, paginate, search, exportType } = parseListParams(req.query);
   const storeId = req.query?.storeId ? String(req.query.storeId).trim() : null;
+  const categoryId = req.query?.categoryId ? String(req.query.categoryId) : null;
   const status = req.query?.status ? String(req.query.status).trim().toUpperCase() : null;
 
   if (exportType) {
     const rows = await listInventorySessions({
       tenantId: req.user.tenantId,
+      categoryId,
       storeId,
       status,
       search,
@@ -212,6 +214,7 @@ const list = async (req, res) => {
 
   const result = await listInventorySessions({
     tenantId: req.user.tenantId,
+    categoryId,
     storeId,
     status,
     search,
@@ -268,7 +271,8 @@ const exportById = async (req, res) => {
     ? String(req.query.export)
     : "xlsx";
 
-  const rows = buildInventorySessionExportRows(detail);
+  const categoryId = req.query?.categoryId ? String(req.query.categoryId) : null;
+  const rows = buildInventorySessionExportRows({ ...detail, items: (detail.items || []).filter((item) => !categoryId || item.product?.categoryId === categoryId) });
   const filename = detail.code || `inventaire-${detail.id}`;
 
   return sendExport(res, rows, filename, exportType, {
