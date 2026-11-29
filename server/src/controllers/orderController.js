@@ -1426,7 +1426,7 @@ const createOrder = async (req, res) => {
 
   if (!restaurantOrderId && !hasPermission(req.user,"sales.create")) return res.status(403).json({message:"Permission de vente requise."});
   const allowedSalesCategories=await require("../services/restaurantConfigurationService").allowedCategories(prisma,req.user);
-  if(allowedSalesCategories.length || req.body.salesCategoryId || req.body.salesCategoryName){
+  if(allowedSalesCategories.length || req.body.salesChannel || req.body.salesCategoryId || req.body.salesCategoryName){
     const productIds=[...new Set(items.map(item=>item.productId))];
     const count=await prisma.product.count({where:{tenantId:req.user.tenantId,id:{in:productIds},...(allowedSalesCategories.length?{AND:[{categoryId:{in:allowedSalesCategories}}]}:{}),...cashierCategoryWhere(req.body,req.user.tenantId)}});
     if(count!==productIds.length)return res.status(400).json({message:'Cette caisse ne peut vendre que les articles de son activité.'});

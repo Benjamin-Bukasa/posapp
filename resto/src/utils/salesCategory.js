@@ -1,24 +1,8 @@
-const env = import.meta.env || {};
-export const SALES_CATEGORY = Object.freeze({
-  id: String(env.VITE_SALES_CATEGORY_ID || "").trim(),
-  name: String(env.VITE_SALES_CATEGORY_NAME || "Restaurant").trim(),
-});
-const normalized = (value) =>
-  String(value || "")
-    .trim()
-    .toLocaleLowerCase("fr");
-export function matchesSalesCategory(product, scope = SALES_CATEGORY) {
-  if (scope.id) return product.categoryId === scope.id;
-  return (
-    Boolean(scope.name) &&
-    normalized(product.category?.name || product.category) ===
-      normalized(scope.name)
-  );
+export const SALES_CATEGORY = Object.freeze({ id: "", name: "Restaurant" });
+const normalized = (value) => String(value || "").trim().toLocaleLowerCase("fr");
+export function matchesSalesCategory(product) {
+  return normalized(product.category?.name || product.category) === "restaurant";
 }
-export function salesCategoryQuery(scope = SALES_CATEGORY) {
-  return scope.id
-    ? { categoryId: scope.id }
-    : scope.name
-      ? { categoryName: scope.name }
-      : { categoryId: "__category_required__" };
+export function salesCategoryQuery() {
+  return { salesChannel: "RESTAURANT", categoryName: "Restaurant" };
 }

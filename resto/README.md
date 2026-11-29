@@ -22,31 +22,13 @@ Les produits de stock (composants) et les articles de vente partagent la même b
 
 1. Dans **adminpanel → Configurations → Articles → Catégorie**, créer les activités souhaitées.
 2. Dans les formulaires **Produits** et **Articles**, affecter la catégorie correspondante. La fiche technique de l’article référence les produits composants ; leur catégorie de stock est renseignée séparément dans leur fiche produit.
-3. Rattacher chaque déploiement de caisse à une catégorie dans son environnement Vite. Les caisses ne créent plus de catégories et ne permettent plus de changer d’activité depuis l’écran de vente.
+3. La répartition des caisses est automatique : `resto` affiche uniquement la catégorie **Restaurant**, tandis que `front-end` affiche toutes les autres catégories, ainsi que les articles sans catégorie.
 
-Exemple pour `resto/.env` :
+Aucune variable `VITE_SALES_CATEGORY_ID` ou `VITE_SALES_CATEGORY_NAME` n’est nécessaire. Les anciennes valeurs sont ignorées. Les noms sont comparés sans distinction de majuscules/minuscules.
 
-```dotenv
-VITE_SALES_CATEGORY_ID=
-VITE_SALES_CATEGORY_NAME=Restaurant
-```
+Le catalogue, le panier et les ventes appliquent cette répartition. Le serveur conserve le filtrage par tenant et les catégories autorisées pour chaque utilisateur. Redéployer le serveur et les deux caisses après cette modification.
 
-Exemple pour `front-end/.env` :
-
-```dotenv
-VITE_SALES_CATEGORY_ID=
-VITE_SALES_CATEGORY_NAME=Fleuristerie
-```
-
-Pour une troisième caisse, déployer `front-end` avec `VITE_SALES_CATEGORY_NAME=Quincaillerie`. Aucun nouveau serveur ni nouvelle base n’est nécessaire.
-
-**Recommandé :** renseigner `VITE_SALES_CATEGORY_ID` avec l’identifiant de la catégorie du tenant. L’identifiant a priorité sur le nom et reste stable si la catégorie est renommée. Avec le nom seul, celui-ci doit correspondre au nom créé dans l’admin, sans distinction de majuscules/minuscules. Une catégorie inconnue ne renvoie aucun article ; la caisse ne bascule jamais sur toutes les activités.
-
-Redémarrer Vite après une modification du `.env`. Sur Render, définir ces variables dans chaque Static Site et reconstruire le site. Les variables Vite sont intégrées au build. Les noms par défaut sont Restaurant pour `resto` et Fleuristerie pour `front-end`.
-
-La requête catalogue contient la catégorie et reste limitée au tenant connecté. Les paiements transmis par les caisses sont vérifiés sur cette même catégorie. Ce rattachement de déploiement filtre le parcours caisse ; les variables publiques Vite ne remplacent pas les permissions RBAC de l’utilisateur.
-
-### Inventaires par activité
+## Inventaires par activité
 
 L’admin affiche initialement toutes les catégories. Utiliser **Activité / catégorie** dans l’inventaire pour limiter la liste aux produits de stock de Restaurant, Fleuristerie, Quincaillerie ou toute catégorie créée. Le filtre est transmis à l’API avant pagination et conservé pour les exports **Excel** et **PDF**. Dans une session de comptage, seuls les produits de la catégorie sélectionnée sont affichés/exportés ; les totaux globaux de la session restent ceux de l’inventaire complet.
 

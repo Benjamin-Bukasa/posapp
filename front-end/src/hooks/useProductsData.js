@@ -9,10 +9,12 @@ import useToastStore from "../stores/toastStore";
 export const useProductsData = ({ storeId, storageZoneId } = {}) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const showToast = useToastStore((state) => state.showToast);
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const query = buildQuery({
         ...salesCategoryQuery(),
@@ -28,6 +30,8 @@ export const useProductsData = ({ storeId, storageZoneId } = {}) => {
           : [],
       );
     } catch (error) {
+      setProducts([]);
+      setError(error?.status === 403 ? "Votre compte ne peut pas accéder à ce catalogue. Vérifiez les permissions et les catégories autorisées." : error.message || "Impossible de charger les articles.");
       if (error?.status === 403) {
         setProducts([]);
         return;
@@ -50,9 +54,10 @@ export const useProductsData = ({ storeId, storageZoneId } = {}) => {
   return useMemo(
     () => ({
       products,
+      error,
       loading,
       refresh,
     }),
-    [products, loading, refresh],
+    [products, loading, refresh, error],
   );
 };

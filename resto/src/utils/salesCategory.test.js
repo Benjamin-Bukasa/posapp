@@ -1,46 +1,24 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesSalesCategory, salesCategoryQuery } from "./salesCategory.js";
-import {
-  matchesSalesCategory as matchesGeneral,
-  salesCategoryQuery as generalQuery,
-} from "../../../front-end/src/utils/salesCategory.js";
+import {matchesSalesCategory as resto, salesCategoryQuery as restoQuery} from "./salesCategory.js";
+import {matchesSalesCategory as general, salesCategoryQuery as generalQuery} from "../../../front-end/src/utils/salesCategory.js";
 const products = [
-  { id: "fries", categoryId: "resto", category: "Restaurant" },
-  { id: "bouquet", categoryId: "flowers", category: "Fleuristerie" },
-  { id: "hammer", categoryId: "hardware", category: "Quincaillerie" },
+  {id:"fries",category:"Restaurant"},
+  {id:"bouquet",category:"Fleury"},
+  {id:"hammer",category:{name:"Quincaillerie"}},
+  {id:"other",category:null},
 ];
-for (const matches of [matchesSalesCategory, matchesGeneral]) {
-  test("each deployment shows only the configured activity, including hardware", () => {
-    for (const product of products)
-      assert.deepEqual(
-        products
-          .filter((item) => matches(item, { id: product.categoryId }))
-          .map((item) => item.id),
-        [product.id],
-      );
-    assert.deepEqual(
-      products
-        .filter((item) => matches(item, { name: " restaurant " }))
-        .map((item) => item.id),
-      ["fries"],
-    );
-    assert.equal(matches(products[0], { id: "resto", name: "Renamed" }), true);
-    assert.equal(
-      matches(products[1], { id: "resto", name: "Fleuristerie" }),
-      false,
-    );
-    assert.equal(matches(products[0], {}), false);
-  });
-}
-test("both cashiers send a category constraint and never fall back to all articles", () => {
-  for (const query of [salesCategoryQuery, generalQuery]) {
-    assert.deepEqual(query({ id: "hardware", name: "Ignored" }), {
-      categoryId: "hardware",
-    });
-    assert.deepEqual(query({ name: "Quincaillerie" }), {
-      categoryName: "Quincaillerie",
-    });
-    assert.deepEqual(query({}), { categoryId: "__category_required__" });
-  }
+test("Restaurant goes only to resto, every other activity goes to front-end",()=>{
+  assert.deepEqual(products.filter(resto).map(p=>p.id),["fries"]);
+  assert.deepEqual(products.filter(general).map(p=>p.id),["bouquet","hammer","other"]);
+  for(const product of products)assert.notEqual(resto(product),general(product));
+});
+test("classification ignores case and surrounding spaces",()=>{
+  assert.equal(resto({category:{name:"  RESTAURANT  "}}),true);
+  assert.equal(general({category:"restaurant"}),false);
+  assert.equal(general({category:"Fleuristerie"}),true);
+});
+test("API channel cannot be changed by legacy category environment settings",()=>{
+  assert.deepEqual(restoQuery(),{salesChannel:"RESTAURANT",categoryName:"Restaurant"});
+  assert.deepEqual(generalQuery(),{salesChannel:"GENERAL"});
 });

@@ -1189,13 +1189,13 @@ const listCashierArticles = async (req, res) => {
   const storeId = sellerStoreId || req.query?.storeId || null;
   const storageZoneId = req.query?.storageZoneId || null;
 
-  const activityConfig=await require('../services/restaurantConfigurationService').getConfiguration(req.user);
+  const allowedCategoryIds=await require('../services/restaurantConfigurationService').allowedCategories(prisma,req.user);
   const effectiveQuery=req.query;
   const products = await prisma.product.findMany({
     where: {
       tenantId: req.user.tenantId,
       kind: "ARTICLE",
-      ...(activityConfig.allowedCategoryIds.length?{AND:[{categoryId:{in:activityConfig.allowedCategoryIds}}]}:{}),
+      ...(allowedCategoryIds.length?{AND:[{categoryId:{in:allowedCategoryIds}}]}:{}),
       ...cashierCategoryWhere(effectiveQuery,req.user.tenantId),
       isActive: true,
     },

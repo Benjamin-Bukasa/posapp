@@ -80,6 +80,7 @@ const CounterList = () => {
   const {
     products,
     loading: productsLoading,
+    error: productsError,
     refresh: refreshProducts,
   } = useProductsData({
     storageZoneId: cashSession?.storageZoneId || "__cash_session_required__",
@@ -511,7 +512,7 @@ const CounterList = () => {
 
     try {
       const createdOrder = await apiPost("/api/orders", {
-        salesCategoryId:SALES_CATEGORY.id || undefined,salesCategoryName:SALES_CATEGORY.name || undefined,
+        salesChannel: "GENERAL",
         customerId: customer?.id || undefined,
         paymentMethod: method,
         amountReceived: amount,
@@ -703,7 +704,18 @@ const CounterList = () => {
                 </div>
               ) : pagedProducts.length === 0 ? (
                 <div className="col-span-full text-center text-sm text-text-secondary">
-                  Aucun article disponible
+                  {productsError ? <p role="alert" className="text-danger">{productsError}</p> : (
+                    <>
+                      <p>Aucun article disponible</p>
+                      <p className="mt-2">Activité de cette caisse : {SALES_CATEGORY.name || SALES_CATEGORY.id}.</p>
+                      <p className="mt-1">{productList.length ? "Les filtres ou la recherche masquent les articles." : "Vérifiez que vos articles sont actifs et ne sont pas dans la catégorie Restaurant."}</p>
+                    </>
+                  )}
+                  <button className="mt-3 rounded-lg border border-border px-3 py-2" onClick={() => {
+                    setSearch("");
+                    setFilterValues({stock:"all",status:"all",category:"all",family:"all",subFamily:"all",collection:"all",keyword:""});
+                    refreshProducts();
+                  }}>Réinitialiser les filtres et actualiser</button>
                 </div>
               ) : (
                 pagedProducts.map((product) => {
