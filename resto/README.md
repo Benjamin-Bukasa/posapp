@@ -91,7 +91,7 @@ La commande de cuisine est distincte du paiement :
 2. **Envoyer en cuisine** enregistre la commande. Le premier groupe est lancé ; les suivants restent **À suivre**. Le bon cuisine conserve les séparateurs et les instructions de chaque article, sans prix.
 3. **Lancer la suite** est disponible directement sur le séparateur d’un groupe enregistré en attente. **Servi** confirme le service du groupe lancé. Ces actions conservent la permission `restaurant.courses`.
 4. Avant lancement de l’addition, ajoutez ou corrigez les lignes, puis **Enregistrer l’addition**. La cuisine reçoit un bon de modification. Une ligne servie reste corrigeable selon les permissions accordées.
-5. **Annuler** est autorisé tant que l’addition n’a pas été lancée, y compris après service. Un motif est obligatoire pour une commande enregistrée. Après lancement, **Annuler l’addition** avec un motif et le droit dédié réouvre les corrections avant règlement.
+5. **Annuler la commande** est autorisé avec ou sans addition émise/imprimée tant que la commande ne contient aucun règlement. Le motif est obligatoire, y compris pour une nouvelle commande. **Caisse et vente → Commandes restaurant annulées** conserve les articles, la date, le responsable et le motif. Permissions : `restaurant.cancel` pour annuler et `sales.read` pour consulter cet historique. **Annuler l’addition** reste disponible pour réouvrir une addition avant correction sans annuler la commande.
 6. **Addition** fige la commande et imprime une addition non réglée à la caisse. **Encaisser la commande** utilise le paiement existant et produit la facture réglée uniquement à la caisse. Le serveur verrouille la commande pendant le paiement et refuse une seconde vente ou une modification concurrente.
 
 Les tickets non envoyés restent locaux. Après envoi, les commandes sont partagées entre les postes de la même boutique et actualisées périodiquement. Les modifications concurrentes sont détectées ; rechargez la version serveur avant de reprendre. Les ventes et règlements suivent le parcours restaurant décrit ci-dessous. Le stock est débité à la préparation, ou au premier règlement si celui-ci intervient avant la préparation.
@@ -146,7 +146,7 @@ Les profils de permissions affichent le module **Restaurant - caisse et service*
 | Prendre une commande | `restaurant.create` |
 | Corriger une commande ouverte | `restaurant.update` |
 | Retirer ou diminuer une ligne enregistrée | `restaurant.update` + `restaurant.remove_item` |
-| Annuler une commande avant addition | `restaurant.cancel` |
+| Annuler une commande non réglée, avant ou après addition | `restaurant.cancel` |
 | Lancer et figer une addition | `restaurant.bill` |
 | Annuler l’addition impayée avec motif | `restaurant.void_bill` |
 | Choisir une table prédéfinie | `restaurant.tables` |

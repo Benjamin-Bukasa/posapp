@@ -148,7 +148,8 @@ export function RestaurantOrderActions({
   permissions = {},
 }) {
   const [cancelOpen, setCancelOpen] = useState(false),
-    [reason, setReason] = useState("");
+    [reason, setReason] = useState(""),
+    [cancelError, setCancelError] = useState("");
   const dirty =
     ticket?.serverId && ticket.savedSignature !== ticketSignature(ticket);
   const invoke = (callback) => callback().catch(() => {});
@@ -182,9 +183,9 @@ export function RestaurantOrderActions({
         </button>
         <button
           disabled={!cancelable || service.busy}
-          onClick={() => setCancelOpen(true)}
+          onClick={() => {setCancelError("");setCancelOpen(true);}}
         >
-          <XCircle size={14} /> Annuler
+          <XCircle size={14} /> Annuler la commande
         </button>
         {ticket?.serverId && (
           <>
@@ -208,17 +209,20 @@ export function RestaurantOrderActions({
       <Modal
         isOpen={cancelOpen}
         title="Annuler cette commande ?"
+        description="L’annulation reste possible après impression de l’addition, tant qu’aucun règlement n’a été reçu. La commande, votre identité et le motif seront conservés dans Caisse et vente."
         confirmLabel="Annuler la commande"
-        onCancel={() => setCancelOpen(false)}
+        onCancel={() => {if(!service.busy)setCancelOpen(false);}}
         onConfirm={() => {
-          if (reason.trim() || !ticket?.serverId)
+          if(service.busy)return;
+          if(!reason.trim()){setCancelError("Indiquez un motif d’annulation.");return;}
+          if (reason.trim())
             service
               .cancel(reason)
               .then(() => {
                 setCancelOpen(false);
                 setReason("");
               })
-              .catch(() => {});
+              .catch(error => setCancelError(error.message));
         }}
       >
         <label className="resto-field">
@@ -229,6 +233,7 @@ export function RestaurantOrderActions({
             onChange={(event) => setReason(event.target.value)}
           />
         </label>
+        {cancelError && <p role="alert" className="mt-2 text-danger">{cancelError}</p>}
       </Modal>
     </>
   );

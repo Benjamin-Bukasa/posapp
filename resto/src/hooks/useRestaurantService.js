@@ -326,25 +326,15 @@ export default function useRestaurantService({
     });
   const cancel = (reason) =>
     run(async () => {
-      const ticket = current();
-      if (!ticket.serverId) {
-        useRestaurantStore.getState().update(scope, (state) => ({
-          ...state,
-          tickets: state.tickets.map((item) =>
-            item.id === ticket.id ? { ...item, items: [] } : item,
-          ),
-        }));
-        return;
-      }
-      apply(
-        await restaurantRequest(
-          `/api/restaurant-orders/${ticket.serverId}/cancel`,
-          {
-            revision: ticket.revision,
-            reason,
-          },
-        ),
-      );
+      if (!reason?.trim()) throw new Error("Indiquez un motif d’annulation.");
+      if (!navigator.onLine) throw new Error("Connexion requise pour annuler et conserver l’historique de la commande.");
+      let ticket = current();
+      if (!ticket.serverId) ticket = await persistTicket();
+      if (ticket.queued) throw new Error("Synchronisez la commande avant de l’annuler.");
+      apply(await restaurantRequest(
+        "/api/restaurant-orders/" + ticket.serverId + "/cancel",
+        {revision:ticket.revision,reason:reason.trim(),commandId:crypto.randomUUID()},
+      ));
       await safePrint(ticket.serverId);
       await refreshOrders();
     });

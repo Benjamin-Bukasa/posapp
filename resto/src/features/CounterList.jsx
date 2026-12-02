@@ -177,7 +177,8 @@ export default function CounterList() {
   const cancelable =
     can("cancel") &&
     (!ticket?.status || ticket.status === "UNPAID") &&
-    ticket?.billState !== "ISSUED" &&
+    !ticket?.paidOrderId &&
+    !workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id) &&
     items.length > 0;
   const patchTicket = (change, id = ticket?.id) =>
     update(scope, (state) => ({
