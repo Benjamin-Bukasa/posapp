@@ -24,7 +24,7 @@ const order = {
   revision: 3,
   items: [{ ...line, product: "Burger", stage: "SENT" }],
 };
-test("cancellation is allowed until bill issuance, including served lines", () => {
+test("cancellation is allowed before payment even after bill issuance", () => {
   assert.doesNotThrow(() =>
     rules.assertCancelable({
       ...order,
@@ -32,10 +32,12 @@ test("cancellation is allowed until bill issuance, including served lines", () =
       items: [{ ...order.items[0], stage: "SERVED" }],
     }),
   );
-  assert.throws(() =>
+  assert.doesNotThrow(() =>
     rules.assertCancelable({ ...order, billState: "ISSUED" }),
   );
   assert.throws(() => rules.assertCancelable({ ...order, status: "PAID" }));
+  assert.throws(() => rules.assertCancelable({ ...order, paidOrderId: "partial-sale", billState: "ISSUED" }));
+  assert.throws(() => rules.assertCancelable({ ...order, status: "CANCELED" }));
 });
 test("items use server prices and ignore a client-forged served state", () => {
   const [item] = rules.normalizeItems(

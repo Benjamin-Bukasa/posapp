@@ -99,6 +99,9 @@ const patternTranslations = [
 export const translateMessage = (message, fallback = "") => {
   const normalized = String(message || "").trim();
   if (!normalized) return fallback;
+  if (/prisma\.|PrismaClient|Raw query failed|SQLSTATE|node_modules|column .+ does not exist|relation .+ does not exist/i.test(normalized)) {
+    return "Impossible de terminer cette opération. Réessayez dans quelques instants.";
+  }
 
   if (exactTranslations.has(normalized)) {
     return exactTranslations.get(normalized);

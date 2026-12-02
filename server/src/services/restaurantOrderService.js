@@ -335,6 +335,9 @@ const mutate = async (user, id, body, action, course) =>
         fail("Indiquez un motif d’annulation (300 caractères maximum).", 400);
       next.status = "CANCELED";
       extra.reason = reason;
+      extra.canceledByName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email || null;
+      extra.canceledById = user.id;
+      extra.billWasIssued = order.billState === "ISSUED";
     } else {
       if (action === "send")
         extra.releasedLineIds = order.items

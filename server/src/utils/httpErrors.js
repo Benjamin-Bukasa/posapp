@@ -53,6 +53,12 @@ const normalizeError = (error) => {
     };
   }
 
+  if (/^P\d{4}$/.test(String(error.code || "")) && !["P2002", "P2003", "P2025", "P2028"].includes(error.code)) {
+    return {status: 500, message: DEFAULT_INTERNAL_ERROR_MESSAGE};
+  }
+  if (!isTransactionExpiredError(error) && !["P2002", "P2003", "P2025"].includes(error.code) && /prisma\.|PrismaClient|Raw query failed|SQLSTATE|node_modules/i.test(String(error.message || ""))) {
+    return {status: 500, message: DEFAULT_INTERNAL_ERROR_MESSAGE};
+  }
   if (error.status && error.message) {
     return {
       status: error.status,
@@ -94,13 +100,13 @@ const normalizeError = (error) => {
     return {
       status: 500,
       message:
-        "Une structure de base de donnees attendue est introuvable. Verifiez les migrations Prisma.",
+        DEFAULT_INTERNAL_ERROR_MESSAGE,
     };
   }
 
   return {
     status: 500,
-    message: error.message || DEFAULT_INTERNAL_ERROR_MESSAGE,
+    message: DEFAULT_INTERNAL_ERROR_MESSAGE,
   };
 };
 

@@ -25,8 +25,6 @@ const assertUnpaid = (order) => {
 const assertCancelable = (order) => {
   if(order.paidOrderId)fail("Une addition ayant reçu un règlement ne peut plus être annulée.");
   assertUnpaid(order);
-  if (order.billState === "ISSUED")
-    fail("Annulez l addition lancee avant d annuler la commande.");
 };
 const assertRevision = (order, revision) => {
   if (!Number.isInteger(revision) || revision !== order.revision)

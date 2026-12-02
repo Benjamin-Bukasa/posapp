@@ -32,6 +32,9 @@ const auth = async (req, res, next) => {
 
     req.user = {
       id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
       tenantId: user.tenantId,
       tenantName: user.tenant?.name || null,
       role: user.role,
