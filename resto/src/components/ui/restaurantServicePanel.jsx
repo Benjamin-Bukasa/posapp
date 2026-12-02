@@ -146,6 +146,7 @@ export function RestaurantOrderActions({
   editable,
   cancelable,
   cancellationDisabledReason = "",
+  onCloseTicket,
   permissions = {},
 }) {
   const [cancelOpen, setCancelOpen] = useState(false),
@@ -157,6 +158,7 @@ export function RestaurantOrderActions({
   return (
     <>
       <div className="restaurant-command-buttons restaurant-order-actions">
+        {ticket?.status === "CANCELED" && <button type="button" disabled={service.busy} onClick={onCloseTicket}><XCircle size={14}/>Fermer le ticket</button>}
         <button
           disabled={
             !editable ||

@@ -15,6 +15,13 @@ export const emptyWorkspace = () => {
   return { categoryId: "", activeId: ticket.id, tickets: [ticket] };
 };
 
+export function closeCanceledTicket(workspace, ticketId) {
+  const ticket = workspace.tickets.find(item => item.id === ticketId);
+  if (!ticket || ticket.status !== "CANCELED") return workspace;
+  const tickets = workspace.tickets.filter(item => item.id !== ticketId);
+  if (!tickets.length) tickets.push(newTicket());
+  return {...workspace,tickets,activeId:workspace.activeId===ticketId?tickets[0].id:workspace.activeId,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),ticket.serverId||ticket.id])]};
+}
 export function normalizeTableDrafts(workspace) {
   const pending = new Set((workspace.pendingOperations || []).map(operation => operation.ticketId));
   const removable = ticket => ticket.tableId && !ticket.serverId && !ticket.items.length && !pending.has(ticket.id) && !Number(ticket.covers || 0) && !Number(ticket.discountAmount || 0) && !ticket.discountReason;

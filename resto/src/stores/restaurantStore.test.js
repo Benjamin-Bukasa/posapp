@@ -56,3 +56,16 @@ test("legacy empty duplicates are cleaned without deleting split notes, items or
   const pending={...state,pendingOperations:[{ticketId:"empty-a"}]};
   assert.equal(normalizeTableDrafts(pending).tickets.some(t=>t.id==="empty-a"),true);
 });
+
+test("closing a canceled takeaway ticket removes it from the cashier and remembers its dismissal", async () => {
+  const {closeCanceledTicket}=await import("./restaurantStore.js");
+  const canceled={id:"takeaway",serverId:"takeaway",mode:"À emporter",status:"CANCELED",pendingPrints:1,items:[{id:"dish",cartQty:2}]};
+  const state={activeId:canceled.id,tickets:[canceled]};
+  const result=closeCanceledTicket(state,canceled.id);
+  assert.deepEqual(result.closedTicketIds,[canceled.id]);
+  assert.equal(result.tickets.length,1);
+  assert.notEqual(result.activeId,canceled.id);
+  assert.equal(result.tickets[0].items.length,0);
+  assert.equal(state.tickets[0].items.length,1);
+  assert.equal(closeCanceledTicket({...state,tickets:[{...canceled,status:"UNPAID"}]},canceled.id).tickets[0].status,"UNPAID");
+});

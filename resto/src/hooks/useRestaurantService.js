@@ -6,15 +6,13 @@ import useAuthStore from "../stores/authStore";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import { apiGet, apiPost } from "../services/apiClient";
 import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
-import useRestaurantPrinterStore from "../stores/restaurantPrinterStore";
+import { printPendingRestaurantJobs } from "../utils/restaurantPrintQueue";
 import useToastStore from "../stores/toastStore";
 import {
-  printerTarget,
-  buildRestaurantSlip,
   ticketSignature,
   serverTicket,
 } from "../utils/restaurantService";
-import { printBytesViaLocalService } from "../utils/localPrintService";
+
 
 export default function useRestaurantService({
   scope,
@@ -56,7 +54,7 @@ export default function useRestaurantService({
               !ticket.serverId &&
               !orders.some((order) => order.id === ticket.id),
           );
-          const live = orders.map((order) => {
+          const live = orders.filter(order => !(order.status === "CANCELED" && state.closedTicketIds?.includes(order.id))).map((order) => {
             const local = state.tickets.find(
               (ticket) => ticket.serverId === order.id,
             );
@@ -110,37 +108,7 @@ export default function useRestaurantService({
   };
   const printPending = async (id, forceReprint = false) => {
     if (!canRestaurant(user, "print")) return;
-    const jobs = await apiGet(`/api/restaurant-orders/${id}/print-jobs`);
-    for (const job of jobs) {
-      const target = printerTarget(
-        useRestaurantPrinterStore.getState().settings,
-        job.destination,
-      );
-      const claimed = await apiPost(
-        `/api/restaurant-orders/${id}/print-jobs/${job.id}/claim`,
-        {},
-      );
-      if (claimed.printed) continue;
-      try {
-        await printBytesViaLocalService({
-          bytes: buildRestaurantSlip(claimed, receiptSettings),
-          printerServiceUrl: target.url,
-          printerName: target.printer,
-          jobId: claimed.id,
-          jobName: `Resto ${claimed.payload.kind} ${claimed.id}`,
-          forceReprint,
-        });
-        await apiPost(`/api/restaurant-orders/${id}/print-jobs/${job.id}/ack`, {
-          claimToken: claimed.claimToken,
-        });
-      } catch (err) {
-        await apiPost(
-          `/api/restaurant-orders/${id}/print-jobs/${job.id}/release`,
-          { claimToken: claimed.claimToken },
-        ).catch(() => {});
-        throw err;
-      }
-    }
+    await printPendingRestaurantJobs(id, receiptSettings, forceReprint);
   };
   const safePrint = async (id) => {
     try {

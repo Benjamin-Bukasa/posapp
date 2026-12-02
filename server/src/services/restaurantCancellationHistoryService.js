@@ -10,6 +10,7 @@ async function cancellations(user,query={}) {
       COALESCE(NULLIF(event."payload"->>'canceledByName',''), NULLIF(TRIM(CONCAT(actor."firstName",' ',actor."lastName")),''),actor."email",'Utilisateur') AS "canceledByName",
       COALESCE(event."payload"->>'reason','Motif non renseigné') AS "reason",
       COALESCE((event."payload"->>'billWasIssued')::boolean,restaurant."billState"='ISSUED') AS "billWasIssued",
+      (SELECT COUNT(*)::int FROM "restaurantPrintJobs" job WHERE job."orderId"=restaurant."id" AND job."printedAt" IS NULL AND job."supersededAt" IS NULL) AS "pendingPrints",
       COUNT(*) OVER() AS "totalCount"
     FROM "restaurantOrders" restaurant
     LEFT JOIN LATERAL (SELECT * FROM "restaurantOrderEvents" WHERE "orderId"=restaurant."id" AND "action"='CANCEL' ORDER BY "revision" DESC LIMIT 1) event ON TRUE

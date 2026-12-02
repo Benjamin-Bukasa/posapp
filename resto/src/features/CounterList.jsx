@@ -41,7 +41,7 @@ import RestaurantClosureControl from "../components/ui/restaurantClosureControl"
 import RestaurantThemeControl from "../components/ui/restaurantThemeControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import useToastStore from "../stores/toastStore";
-import useRestaurantStore, { newTicket, openTableTicket } from "../stores/restaurantStore";
+import useRestaurantStore, { newTicket, openTableTicket, closeCanceledTicket } from "../stores/restaurantStore";
 import {
   SALES_CATEGORY,
   matchesSalesCategory,
@@ -1012,6 +1012,10 @@ export default function CounterList() {
             editable={editable}
             cancelable={cancelable}
             cancellationDisabledReason={cancellationDisabledReason}
+            onCloseTicket={()=>{
+              update(scope,state=>closeCanceledTicket(state,ticket.id));
+              showToast({title:"Ticket fermé",message:ticket.pendingPrints?"L’annulation reste dans Caisse et vente, où vous pouvez reprendre l’impression en attente.":"L’annulation reste consultable dans Caisse et vente.",variant:"info"});
+            }}
             permissions={{ bill: can("bill"), print: can("print") }}
           />
           <div className="order-summary">
@@ -1030,7 +1034,7 @@ export default function CounterList() {
               </div>
             )}
             <div className="grand-total">
-              <strong>Total à payer</strong>
+              <strong>{ticket?.status === "CANCELED" ? "Total annulé" : "Total à payer"}</strong>
               <strong>{money(total)}</strong>
             </div>
           </div>
@@ -1064,7 +1068,7 @@ export default function CounterList() {
             }
             onClick={openPayment}
           >
-            <span>Encaisser la commande</span>
+            <span>{ticket?.status === "CANCELED" ? "Commande annulée" : "Encaisser la commande"}</span>
             <span>{money(total)}</span>
           </button>
           <p className="checkout-caption">
