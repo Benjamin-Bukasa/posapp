@@ -29,6 +29,13 @@ router.get(
 router.post("/", permission("restaurant.manage_tables"), async (req, res) =>
   res.status(201).json(await saveTable(req.user, null, req.body || {})),
 );
+router.post("/:id/close", permission("restaurant.close_table"), async(req,res)=>{
+  try {
+    const result=await require("../services/restaurantTableClosureService").closeTable(prisma,req.user,req.params.id);
+    const {emitToStore}=require("../socket");emitToStore(req.user.storeId,"restaurant:tables-changed",{});emitToStore(req.user.storeId,"restaurant:changed",{});
+    return res.json(result);
+  }catch(error){if(error.status)return res.status(error.status).json({message:error.message});console.error("[TABLE_CLOSE]",error.message);return res.status(500).json({message:"Impossible de fermer la table."});}
+});
 router.patch("/layout", permission("restaurant.manage_tables"), async (req, res) => {
   try {
     const result = await require("../services/restaurantFloorLayoutService").saveFloorLayout(prisma, req.user, req.body || {});

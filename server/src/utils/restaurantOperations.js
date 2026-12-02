@@ -63,7 +63,7 @@ const listTables = async (user, query = {}) => {
   const storeId = manage ? query.storeId || null : user.storeId;
   if (!manage && !storeId) return [];
   return prisma.$queryRawUnsafe(
-    'SELECT table_config.*, store."name" AS "storeName" FROM "restaurantTables" table_config JOIN "stores" store ON store."id"=table_config."storeId" WHERE table_config."tenantId"=$1 AND ($2::text IS NULL OR table_config."storeId"=$2) AND ($3::boolean OR table_config."isActive"=TRUE) ORDER BY store."name", table_config."number"',
+    'SELECT table_config.*, (SELECT COUNT(*)::int FROM "restaurantOrders" o WHERE o."tableId"=table_config."id" AND o."tenantId"=table_config."tenantId" AND o."tableClosedAt" IS NULL AND o."status" IN (\'PAID\',\'CANCELED\')) AS "completedOrdersCount", (SELECT COUNT(*)::int FROM "restaurantOrders" o WHERE o."tableId"=table_config."id" AND o."tenantId"=table_config."tenantId" AND o."tableClosedAt" IS NULL AND o."status"=\'UNPAID\') AS "unpaidOrdersCount", store."name" AS "storeName" FROM "restaurantTables" table_config JOIN "stores" store ON store."id"=table_config."storeId" WHERE table_config."tenantId"=$1 AND ($2::text IS NULL OR table_config."storeId"=$2) AND ($3::boolean OR table_config."isActive"=TRUE) ORDER BY store."name", table_config."number"',
     user.tenantId,
     storeId,
     manage && query.includeInactive === "true",

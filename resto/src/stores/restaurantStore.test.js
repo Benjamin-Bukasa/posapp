@@ -35,3 +35,24 @@ test("drafts and selected categories are isolated by tenant and user", () => {
     "resto",
   );
 });
+
+test("opening the same empty table repeatedly reuses its ticket", async () => {
+  const {emptyWorkspace,openTableTicket}=await import("./restaurantStore.js");
+  const first=openTableTicket(emptyWorkspace(),{id:"table-1",number:1});
+  const reopened=openTableTicket(first,{id:"table-1",number:1});
+  assert.equal(first.activeId,reopened.activeId);
+  assert.equal(reopened.tickets.filter(ticket=>ticket.tableId==="table-1").length,1);
+});
+test("legacy empty duplicates are cleaned without deleting split notes, items or pending work", async () => {
+  const {normalizeTableDrafts}=await import("./restaurantStore.js");
+  const ticket=(id,extra={})=>({id,tableId:"table",items:[],...extra});
+  const state={activeId:"empty-b",tickets:[ticket("empty-a"),ticket("empty-b")],pendingOperations:[]};
+  const cleaned=normalizeTableDrafts(state);
+  assert.deepEqual(cleaned.tickets.map(t=>t.id),["empty-b"]);
+  const split={activeId:"empty",tickets:[ticket("empty"),ticket("note-1",{serverId:"saved-1",status:"UNPAID",items:[{id:"dish"}]}),ticket("note-2",{serverId:"saved-2",status:"UNPAID",items:[{id:"drink"}]})]};
+  const result=normalizeTableDrafts(split);
+  assert.deepEqual(result.tickets.map(t=>t.id),["note-1","note-2"]);
+  assert.equal(result.activeId,"note-1");
+  const pending={...state,pendingOperations:[{ticketId:"empty-a"}]};
+  assert.equal(normalizeTableDrafts(pending).tickets.some(t=>t.id==="empty-a"),true);
+});

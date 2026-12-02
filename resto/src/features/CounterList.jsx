@@ -41,7 +41,7 @@ import RestaurantClosureControl from "../components/ui/restaurantClosureControl"
 import RestaurantThemeControl from "../components/ui/restaurantThemeControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import useToastStore from "../stores/toastStore";
-import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
+import useRestaurantStore, { newTicket, openTableTicket } from "../stores/restaurantStore";
 import {
   SALES_CATEGORY,
   matchesSalesCategory,
@@ -252,10 +252,12 @@ export default function CounterList() {
     loadTables();
     const tableSocket = connectSocket();
     tableSocket.on("restaurant:tables-changed", loadTables);
+    tableSocket.on("restaurant:changed", loadTables);
     window.addEventListener("focus", loadTables);
     return () => {
       active = false;
       tableSocket.off("restaurant:tables-changed", loadTables);
+      tableSocket.off("restaurant:changed", loadTables);
       window.removeEventListener("focus", loadTables);
     };
   }, [user?.storeId, scope, showToast, update]);
@@ -1216,22 +1218,20 @@ export default function CounterList() {
           {params.get("view") === "tables" ? (
             <RestaurantFloorPlan
               tables={tables}
+              canClose={can("close_table")}
+              onClose={async(table)=>{
+                const local = useRestaurantStore.getState().workspaces[scope];
+                if (local?.tickets.some(item=>item.tableId===table.id && item.items.length && (!item.serverId || local.pendingOperations?.some(command=>command.ticketId===item.id)))) throw new Error("Enregistrez et synchronisez les commandes locales avant de fermer la table.");
+                await apiPost("/api/restaurant-tables/"+table.id+"/close",{});
+                update(scope,state=>({...state,tickets:state.tickets.filter(item=>item.serverId||item.tableId!==table.id)}));
+                const rows=await apiGet("/api/restaurant-tables?storeId="+encodeURIComponent(user.storeId));
+                setTables(rows);update(scope,state=>({...state,cachedTables:rows}));
+                await service.refreshOrders();
+                showToast({title:"Table fermée",message:"La table "+table.number+" est disponible pour de nouveaux clients.",variant:"success"});
+              }}
               tickets={workspace?.tickets || []}
               onOpen={(table, order) => {
-                if (order) {
-                  update(scope, (state) => ({ ...state, activeId: order.id }));
-                } else {
-                  if (!can("create") || !can("tables")) return;
-                  const next = {
-                    ...newTicket("Table " + table.number),
-                    tableId: table.id,
-                  };
-                  update(scope, (state) => ({
-                    ...state,
-                    activeId: next.id,
-                    tickets: [...state.tickets, next],
-                  }));
-                }
+                update(scope, state => openTableTicket(state, table, order?.id, can("create") && can("tables")));
                 navigate("/counter");
               }}
             />

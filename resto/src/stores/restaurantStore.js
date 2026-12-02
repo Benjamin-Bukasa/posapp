@@ -15,23 +15,42 @@ export const emptyWorkspace = () => {
   return { categoryId: "", activeId: ticket.id, tickets: [ticket] };
 };
 
+export function normalizeTableDrafts(workspace) {
+  const pending = new Set((workspace.pendingOperations || []).map(operation => operation.ticketId));
+  const removable = ticket => ticket.tableId && !ticket.serverId && !ticket.items.length && !pending.has(ticket.id) && !Number(ticket.covers || 0) && !Number(ticket.discountAmount || 0) && !ticket.discountReason;
+  const replacements = new Map();
+  for (const ticket of workspace.tickets) {
+    if (!removable(ticket)) continue;
+    const sameTable = workspace.tickets.filter(other => other.tableId === ticket.tableId && !other.tableClosedAt && (!other.status || other.status === "UNPAID"));
+    const keeper = sameTable.find(other => other.items.length > 0 || other.serverId) || sameTable.find(other => other.id === workspace.activeId) || sameTable[0];
+    if (keeper && keeper.id !== ticket.id) replacements.set(ticket.id, keeper.id);
+  }
+  if (!replacements.size) return workspace;
+  return {...workspace,tickets:workspace.tickets.filter(ticket => !replacements.has(ticket.id)),activeId:replacements.get(workspace.activeId) || workspace.activeId};
+}
+export function openTableTicket(workspace, table, preferredId, allowCreate = true) {
+  const current = normalizeTableDrafts(workspace);
+  const existing = current.tickets.find(ticket => ticket.id === preferredId && !ticket.tableClosedAt) || current.tickets.find(ticket => ticket.tableId === table.id && !ticket.tableClosedAt && (!ticket.status || ticket.status === "UNPAID"));
+  if (existing) return {...current,activeId:existing.id};
+  if (!allowCreate) return current;
+  const ticket = {...newTicket("Table " + table.number),tableId:table.id};
+  return {...current,tickets:[...current.tickets,ticket],activeId:ticket.id};
+}
+
 const useRestaurantStore = create(
   persist(
     (set) => ({
       workspaces: {},
-      ensure: (scope) =>
-        set((state) =>
-          state.workspaces[scope]
-            ? state
-            : {
-                workspaces: { ...state.workspaces, [scope]: emptyWorkspace() },
-              },
-        ),
+      ensure: (scope) => set((state) => {
+        const previous = state.workspaces[scope];
+        const workspace = previous ? normalizeTableDrafts(previous) : emptyWorkspace();
+        return workspace === previous ? state : {workspaces:{...state.workspaces,[scope]:workspace}};
+      }),
       update: (scope, change) =>
         set((state) => {
           const workspace = state.workspaces[scope] || emptyWorkspace();
           return {
-            workspaces: { ...state.workspaces, [scope]: change(workspace) },
+            workspaces: { ...state.workspaces, [scope]: normalizeTableDrafts(change(workspace)) },
           };
         }),
     }),

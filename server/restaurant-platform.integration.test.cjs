@@ -14,6 +14,7 @@ INSERT INTO tenants VALUES('tenant'),('other');INSERT INTO stores VALUES('store'
         "20261125150000_restaurant_service",
         "20261125180000_restaurant_cashier_operations",
         "20261126190000_restaurant_platform",
+        "20261202120000_restaurant_table_closure",
       ]) {
         if (name === "20261126190000_restaurant_platform") {
           await db.query(

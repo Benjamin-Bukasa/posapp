@@ -235,3 +235,11 @@ Dans **Configurations → Autres services → Tables restaurant**, créer les ta
 Le plan possède 6 colonnes et jusqu’à 21 lignes par salle. Les tables inactives ne sont pas placées sur le plan. Cliquer **Enregistrer le plan** pour sauvegarder toute la salle en une transaction. Une modification simultanée par un autre utilisateur exige de recharger le plan. Les anciennes tables superposées sont réparties automatiquement dans l’éditeur ; enregistrer cette répartition pour la conserver.
 
 La caisse affiche chaque salle séparément avec les emplacements enregistrés, y compris sur mobile (défilement horizontal du plan). Un événement actualise les tables des caisses connectées ; le retour sur l’onglet les recharge aussi. Permission : `restaurant.manage_tables`. Aucune nouvelle migration nécessaire si les champs de la migration restaurant platform sont déjà appliqués.
+
+### Fermer une table terminée
+
+Dans **resto → Table et ticket**, le bouton **Fermer la table** apparaît lorsque toutes les commandes enregistrées sont réglées ou annulées. Une confirmation libère la table pour de nouveaux clients. Une commande impayée ou partiellement réglée bloque la fermeture ; les commandes locales non synchronisées doivent être enregistrées d’abord.
+
+La fermeture conserve les commandes, paiements et annulations et ajoute une trace de l’utilisateur et de la date dans l’audit. Les éventuelles préparations déjà réglées restent suivies en cuisine. Permission à attribuer dans l’admin : `restaurant.close_table`.
+
+Avant de déployer cette fonctionnalité, appliquer la migration `20261202120000_restaurant_table_closure` avec `npx.cmd prisma migrate deploy` depuis `server`, puis redéployer le serveur et `resto`. Les champs de fermeture sont nouveaux ; ne pas déployer le code serveur avec une ancienne base non migrée.
