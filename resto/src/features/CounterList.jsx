@@ -174,12 +174,16 @@ export default function CounterList() {
     (!ticket?.status || ticket.status === "UNPAID") &&
     ticket?.billState !== "ISSUED" &&
     !workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id);
-  const cancelable =
-    can("cancel") &&
-    (!ticket?.status || ticket.status === "UNPAID") &&
-    !ticket?.paidOrderId &&
-    !workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id) &&
-    items.length > 0;
+  const cancellationDisabledReason = !can("cancel")
+    ? "Votre compte n’a pas la permission d’annuler une commande. Contactez un responsable."
+    : ticket?.paidOrderId || ticket?.status === "PAID"
+      ? "Cette commande a déjà reçu un paiement. Son annulation est bloquée."
+      : ticket?.status === "CANCELED"
+        ? "Cette commande est déjà annulée."
+        : workspace?.pendingOperations?.some((item) => item.ticketId === ticket?.id)
+          ? "Synchronisez les modifications en attente avant d’annuler la commande."
+          : !items.length ? "Ajoutez des articles à la commande avant de l’annuler." : "";
+  const cancelable = !cancellationDisabledReason;
   const patchTicket = (change, id = ticket?.id) =>
     update(scope, (state) => ({
       ...state,
@@ -1005,6 +1009,7 @@ export default function CounterList() {
             service={service}
             editable={editable}
             cancelable={cancelable}
+            cancellationDisabledReason={cancellationDisabledReason}
             permissions={{ bill: can("bill"), print: can("print") }}
           />
           <div className="order-summary">

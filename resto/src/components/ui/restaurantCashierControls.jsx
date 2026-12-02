@@ -103,7 +103,7 @@ export default function RestaurantCashierControls({
       >
       {ticket?.billState === "ISSUED" && (
         <p className="restaurant-service-error">
-          Addition lancée : annulez l’addition avant toute correction.
+          Addition émise : vous pouvez annuler toute la commande sans annuler l’addition au préalable, tant qu’aucun paiement n’a été reçu. Pour modifier des articles, annulez uniquement l’addition.
         </p>
       )}
       {ticket?.mode === "Sur place" && (
@@ -193,7 +193,7 @@ export default function RestaurantCashierControls({
         {can("void_bill") &&
           ticket?.billState === "ISSUED" &&
           ticket.status === "UNPAID" && (
-            <button disabled={busy} onClick={() => open("void")}>
+            <button disabled={busy || Boolean(ticket?.paidOrderId)} title={ticket?.paidOrderId ? "Un paiement a déjà été reçu sur cette addition." : "Réouvrir la commande pour modifier ses articles"} onClick={() => open("void")}>
               Annuler l’addition
             </button>
           )}

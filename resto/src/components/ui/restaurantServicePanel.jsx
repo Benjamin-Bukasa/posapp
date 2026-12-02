@@ -145,6 +145,7 @@ export function RestaurantOrderActions({
   service,
   editable,
   cancelable,
+  cancellationDisabledReason = "",
   permissions = {},
 }) {
   const [cancelOpen, setCancelOpen] = useState(false),
@@ -183,6 +184,7 @@ export function RestaurantOrderActions({
         </button>
         <button
           disabled={!cancelable || service.busy}
+          title={cancellationDisabledReason || (service.busy ? "Opération en cours…" : "Annuler la commande, même après impression de l’addition")}
           onClick={() => {setCancelError("");setCancelOpen(true);}}
         >
           <XCircle size={14} /> Annuler la commande
@@ -206,6 +208,7 @@ export function RestaurantOrderActions({
           </>
         )}
       </div>
+      {cancellationDisabledReason && <p className="restaurant-service-error" role="status">{cancellationDisabledReason}</p>}
       <Modal
         isOpen={cancelOpen}
         title="Annuler cette commande ?"
