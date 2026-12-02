@@ -210,7 +210,6 @@ export function RestaurantOrderActions({
           </>
         )}
       </div>
-      {cancellationDisabledReason && <p className="restaurant-service-error" role="status">{cancellationDisabledReason}</p>}
       <Modal
         isOpen={cancelOpen}
         title="Annuler cette commande ?"

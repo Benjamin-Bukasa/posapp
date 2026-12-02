@@ -303,6 +303,7 @@ export default function useRestaurantService({
         "/api/restaurant-orders/" + ticket.serverId + "/cancel",
         {revision:ticket.revision,reason:reason.trim(),commandId:crypto.randomUUID()},
       ));
+      showToast({title:"Commande annulée",message:"L’annulation et son motif ont été enregistrés dans Caisse et vente.",variant:"success"});
       await safePrint(ticket.serverId);
       await refreshOrders();
     });
