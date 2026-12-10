@@ -287,7 +287,7 @@ function Settings() {
 
   useEffect(() => {
     setPrinterForm({
-      printerMode: "local_service",
+      printerMode: preferences.printerMode || "local_service",
       printerServiceUrl: useRestaurantPrinterStore.getState().settings.cashPrinter ? useRestaurantPrinterStore.getState().settings.cashUrl : preferences.printerServiceUrl || "",
       printerName: useRestaurantPrinterStore.getState().settings.cashPrinter || preferences.printerName || "",
       autoPrintReceipt: preferences.autoPrintReceipt !== false,
@@ -443,7 +443,7 @@ function Settings() {
 
   const handleSavePrinterSettings = async () => {
     try {
-      const saved = await savePreferences({...printerForm, printerMode: "local_service"});
+      const saved = await savePreferences(printerForm);
       const store = useRestaurantPrinterStore.getState();
       const url = saved.printerServiceUrl || import.meta.env.VITE_LOCAL_PRINTER_URL || "http://127.0.0.1:3210";
       store.configure({...store.settings, cashUrl: url, cashPrinter: saved.printerName || "", ...(store.settings.sharedPrinter ? {kitchenUrl: url, kitchenPrinter: saved.printerName || ""} : {})});
@@ -516,7 +516,7 @@ function Settings() {
           printerName: printerForm.printerName || undefined,
         });
       } else {
-        const printWindow = null;
+        const printWindow = window.open("", "_blank");
         if (!printWindow) {
           throw new Error(
             "Le navigateur a bloque l'ouverture du ticket. Autorise les popups pour cette application.",
@@ -556,7 +556,7 @@ function Settings() {
   const printClosureReportByMode=async({report,targetWindow=null})=>{
     if(targetWindow)targetWindow.close();
     if(!canRestaurant(user,'closure_print'))throw new Error('Permission requise : restaurant.closure_print');
-    if(report)await printRestaurantClosure({report,receiptSettings:{...receiptSettings,...closureTicketForm}});
+    if(report)await printRestaurantClosure({report,targetWindow,receiptSettings:{...receiptSettings,...closureTicketForm}});
   };
 
   const handleSaveClosureSettings = async () => {
@@ -634,7 +634,7 @@ function Settings() {
     const shouldAutoPrintClosure = canRestaurant(user,"closure_print") && printerForm.autoPrintClosureTicket !== false;
     const printWindow =
       shouldAutoPrintClosure && printerForm.printerMode === "browser"
-        ? null
+        ? window.open("", "_blank")
         : null;
 
     try {
@@ -1201,7 +1201,7 @@ function Settings() {
 
           <RestaurantPrinterModal open={restaurantPrintersOpen} onClose={() => { setRestaurantPrintersOpen(false); const settings = useRestaurantPrinterStore.getState().settings; setPrinterForm(current => ({...current, printerName: settings.cashPrinter || "", printerServiceUrl: settings.cashUrl || ""})); }} />
           <button type="button" className="mt-4 rounded-xl border border-border px-4 py-2" onClick={() => setRestaurantPrintersOpen(true)}>Imprimantes cuisine et caisse</button>
-          <p className="mt-2 text-sm text-text-secondary">Impression automatique via le service local, sans nouvel onglet. Une imprimante commune ou deux destinations sont possibles.</p>
+          <p className="mt-2 text-sm text-text-secondary">Choisissez Navigateur pour afficher la fenêtre d’impression, ou Service local ESC/POS pour imprimer directement en USB.</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium text-text-primary">
@@ -1217,6 +1217,7 @@ function Settings() {
                 }
                 className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none transition focus:border-accent"
               >
+                <option value="browser">Navigateur</option>
                 <option value="local_service">Service local ESC/POS</option>
               </select>
             </div>

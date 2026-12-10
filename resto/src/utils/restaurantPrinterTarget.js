@@ -7,6 +7,7 @@ export async function restaurantPrinterTarget(destination) {
   const prefix = settings.sharedPrinter || destination === "KITCHEN" ? "kitchen" : "cash";
   const hasDestination = Boolean(settings[prefix + "Printer"]?.trim());
   return {
+    mode: preferences.printerMode === "browser" ? "browser" : "local_service",
     url: (hasDestination ? settings[prefix + "Url"] : preferences.printerServiceUrl) || import.meta.env.VITE_LOCAL_PRINTER_URL || "http://127.0.0.1:3210",
     printer: (hasDestination ? settings[prefix + "Printer"] : preferences.printerName)?.trim() || "",
   };
