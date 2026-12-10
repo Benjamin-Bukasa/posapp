@@ -8,12 +8,12 @@ const settings = {
   cashUrl: "http://127.0.0.1:3211",
   cashPrinter: "Caisse",
 };
-test("kitchen and cashier are explicit, distinct printer destinations", () => {
+test("kitchen and cashier are explicit printer destinations, shared or separate", () => {
   assert.equal(printerTarget(settings, "KITCHEN").printer, "Cuisine");
   assert.equal(printerTarget(settings, "CASH").printer, "Caisse");
-  assert.throws(() =>
-    printerTarget({ ...settings, cashPrinter: "Cuisine" }, "CASH"),
-  );
+  assert.equal(printerTarget({...settings, cashPrinter: "Cuisine"}, "CASH").printer, "Cuisine");
+  const shared = {...settings, sharedPrinter: true, cashPrinter: "", cashUrl: ""};
+  assert.deepEqual(printerTarget(shared,"CASH"), printerTarget(shared,"KITCHEN"));
   assert.throws(() =>
     printerTarget({ ...settings, kitchenPrinter: "" }, "KITCHEN"),
   );
