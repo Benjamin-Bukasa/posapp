@@ -5,6 +5,7 @@ const service = require("../services/restaurantOrderService");
 const cashier = require("../services/restaurantCashierService");
 const router = express.Router();
 router.use(auth);
+router.get("/print-backlog", requirePermission("restaurant.print","sales.read"), async(req,res)=>res.json(await require("../services/restaurantCancellationHistoryService").printBacklog(req.user)));
 router.get("/cancellations", requirePermission("sales.read"), async (req,res) => res.json(await require("../services/restaurantCancellationHistoryService").cancellations(req.user,req.query)));
 router.get("/", requirePermission("restaurant.read"), async (req, res) =>
   res.json(await service.list(req.user, req.query)),

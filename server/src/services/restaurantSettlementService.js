@@ -1,6 +1,7 @@
 const prisma = require("../config/prisma");
 const { randomUUID } = require("node:crypto");
 const core = require("./restaurantOrderService");
+const {lockOrderTable,closeTableInTransaction}=require("./restaurantTableClosureService");
 const config = require("./restaurantConfigurationService");
 const { consumeLines } = require("./restaurantStockService");
 const {
@@ -100,7 +101,18 @@ const settle = async (user, id, body) => {
   });
   return prisma.$transaction(
     async (tx) => {
+      const cash = session ? (
+        await tx.$queryRawUnsafe(
+          'SELECT * FROM "cashSessions" WHERE "id"=$1 AND "tenantId"=$2 AND "userId"=$3 AND "storeId"=$4 FOR UPDATE',
+          session.id,
+          user.tenantId,
+          user.id,
+          user.storeId,
+        )
+      )[0] : null;
+      const tableId=await lockOrderTable(tx,user,id);
       const order = await core.lockedOrder(tx, user, id);
+      if((order.tableId||null)!==tableId)fail("La table de cette commande a changé. Actualisez avant de régler.");
       await config.assertOrderCategory(tx, user, order);
       const previous = (
         await tx.$queryRawUnsafe(
@@ -126,21 +138,13 @@ const settle = async (user, id, body) => {
           order,
           account: await account(tx, user, order),
           replayed: true,
+          tableClosed: Boolean(order.tableClosedAt),
         };
       }
       if (!session) fail("Ouvrez votre caisse avant un règlement.", 400);
       assertRevision(order, body.revision);
-      if (order.status !== "UNPAID" || order.billState !== "ISSUED")
+      if (order.status !== "UNPAID" || (order.billState !== "ISSUED" && body.quickCheckout !== true))
         fail("L’addition doit être lancée et non réglée.");
-      const cash = (
-        await tx.$queryRawUnsafe(
-          'SELECT * FROM "cashSessions" WHERE "id"=$1 AND "tenantId"=$2 AND "userId"=$3 AND "storeId"=$4 FOR UPDATE',
-          session.id,
-          user.tenantId,
-          user.id,
-          user.storeId,
-        )
-      )[0];
       if (!cash || cash.status !== "OPEN") fail("La caisse est clôturée.");
       const currency = await loadTenantCurrencySettings(tx, user.tenantId),
         state = await account(tx, user, order);
@@ -286,7 +290,7 @@ const settle = async (user, id, body) => {
         data: { status: paid ? "PAID" : "DRAFT" },
       });
       await tx.$executeRawUnsafe(
-        'UPDATE "restaurantOrders" SET "paidOrderId"=$1,"items"=$2::jsonb,"status"=$3,"revision"="revision"+1,"updatedAt"=NOW() WHERE "id"=$4',
+        'UPDATE "restaurantOrders" SET "paidOrderId"=$1,"items"=$2::jsonb,"status"=$3,"billState"=\'ISSUED\',"revision"="revision"+1,"updatedAt"=NOW() WHERE "id"=$4',
         saleId,
         JSON.stringify(order.items),
         paid ? "PAID" : "UNPAID",
@@ -295,6 +299,7 @@ const settle = async (user, id, body) => {
       const next = {
         ...order,
         paidOrderId: saleId,
+        billState: "ISSUED",
         status: paid ? "PAID" : "UNPAID",
         revision: order.revision + 1,
       };
@@ -319,7 +324,9 @@ const settle = async (user, id, body) => {
         intentId: body.intentId,
         person: String(body.person || "").slice(0, 60),
       });
-      return { order: next, account: await account(tx, user, next) };
+      const closure=paid&&next.tableId ? await closeTableInTransaction(tx,user,next.tableId,{strict:false}) : null;
+      if(closure?.closed){next.tableClosedAt=closure.closedAt;next.tableClosedById=user.id;next.revision++;}
+      return { order: next, account: await account(tx, user, next),tableClosed:Boolean(closure?.closed) };
     },
     { timeout: 30000 },
   );

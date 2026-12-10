@@ -15,6 +15,14 @@ export const emptyWorkspace = () => {
   return { categoryId: "", activeId: ticket.id, tickets: [ticket] };
 };
 
+export function finishPaidTicket(workspace, order, tableClosed) {
+  if(tableClosed && order.tableId) return clearClosedTable(workspace,order.tableId);
+  const state=hideTicketTabs(workspace,[order.id]);
+  const tickets=[...state.tickets];
+  let blank=tickets.find(ticket=>!ticket.serverId&&!ticket.tableId&&!ticket.items.length&&!state.hiddenTicketIds?.includes(ticket.id));
+  if(!blank){blank=newTicket();tickets.push(blank);}
+  return {...state,tickets,activeId:blank.id};
+}
 export function revealTicketTab(workspace, ticketId) {
   if (!workspace.tickets.some(ticket => ticket.id === ticketId)) return workspace;
   return {...workspace,activeId:ticketId,hiddenTicketIds:(workspace.hiddenTicketIds||[]).filter(id=>id!==ticketId)};

@@ -28,7 +28,8 @@ export default function RestaurantPaymentModal({
     [mode, setMode] = useState("amount"),
     [allocations, setAllocations] = useState({}),
     [people, setPeople] = useState(2),
-    [person, setPerson] = useState("");
+    [person, setPerson] = useState(""),
+    [advanced,setAdvanced]=useState(false);
   const working = useRef(false);
   const load = async () => {
     const result = await apiGet(
@@ -43,6 +44,8 @@ export default function RestaurantPaymentModal({
     setError("");
     setAllocations({});
     setMode("amount");
+    setAdvanced(false);
+    setAccount(null);
     apiGet(`/api/restaurant/orders/${ticket.serverId}/account`)
       .then((result) => {
         if (active) {
@@ -125,6 +128,7 @@ export default function RestaurantPaymentModal({
     const existing = pending?.orderId === ticket.serverId ? pending : null;
     const body = existing?.body || {
       intentId: crypto.randomUUID(),
+      quickCheckout: true,
       revision: account.order.revision,
       payments:
         account.total === 0
@@ -191,14 +195,14 @@ export default function RestaurantPaymentModal({
   return (
     <Modal
       isOpen={open}
-      title="Règlement de l’addition"
-      description="Chaque versement est enregistré dans votre caisse. L’addition reste ouverte jusqu’au règlement du solde."
+      title="Encaisser la commande"
+      description="Confirmez le paiement pour enregistrer la vente. La table se ferme automatiquement lorsque toutes ses notes sont réglées."
       confirmLabel={
         busy
           ? "Confirmation…"
           : pending?.orderId === ticket?.serverId
             ? "Reprendre le même règlement"
-            : "Enregistrer le règlement"
+            : advanced ? "Enregistrer le règlement" : "Encaisser"
       }
       onConfirm={submit}
       onCancel={() => {
@@ -214,14 +218,14 @@ export default function RestaurantPaymentModal({
               Total{" "}
               <strong>{money(account.total, account.currencyCode)}</strong>
             </span>
-            <span>
+            {(advanced||account.received>0) && <span>
               Déjà reçu{" "}
               <strong>{money(account.received, account.currencyCode)}</strong>
-            </span>
-            <span>
+            </span>}
+            {(advanced||account.received>0) && <span>
               Reste{" "}
               <strong>{money(account.remaining, account.currencyCode)}</strong>
-            </span>
+            </span>}
           </div>
           {pending?.orderId === ticket?.serverId ? (
             <div role="alert">
@@ -260,6 +264,19 @@ export default function RestaurantPaymentModal({
             </div>
           ) : (
             <>
+              {!advanced ? <div className="space-y-4">
+                <label className="resto-field">Moyen de paiement
+                  <select aria-label="Moyen de paiement" value={payments[0]?.method||"CASH"} onChange={event=>setPayments([{method:event.target.value,amount:(account.remaining/100).toFixed(2),tendered:""}])}>
+                    <option value="CASH">Espèces</option><option value="CARD">Carte bancaire</option><option value="MOBILE_MONEY">Mobile Money</option><option value="TRANSFER">Virement</option>
+                  </select>
+                </label>
+                {payments[0]?.method==="CASH" && <>
+                  <label className="resto-field">Montant reçu (facultatif si montant exact)
+                    <input aria-label="Montant reçu" type="number" min="0" step="0.01" placeholder={(account.remaining/100).toFixed(2)} value={payments[0]?.tendered||""} onChange={event=>setPayments(current=>[{...current[0],tendered:event.target.value}])}/>
+                  </label>
+                  <p className="text-sm">Monnaie à rendre : <strong>{money(Math.max(0,Math.round(Number(payments[0]?.tendered||account.remaining/100)*100)-account.remaining),account.currencyCode)}</strong></p>
+                </>}
+              </div> : <>
               <label className="resto-field">
                 Répartition
                 <select
@@ -416,6 +433,11 @@ export default function RestaurantPaymentModal({
                   Ajouter un moyen de paiement
                 </button>
               )}
+              </>}
+              <button type="button" className="quiet-button" onClick={()=>{
+                if(advanced){setMode("amount");setPerson("");setAllocations({});setPayments([{method:payments[0]?.method||"CASH",amount:(account.remaining/100).toFixed(2),tendered:""}]);}
+                setAdvanced(value=>!value);
+              }}>{advanced?"Revenir au paiement simple":"Paiement partiel, partagé ou plusieurs moyens"}</button>
             </>
           )}
           {!!account.settlements.length && (

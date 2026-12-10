@@ -41,7 +41,7 @@ import RestaurantClosureControl from "../components/ui/restaurantClosureControl"
 import RestaurantThemeControl from "../components/ui/restaurantThemeControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import useToastStore from "../stores/toastStore";
-import useRestaurantStore, { newTicket, openTableTicket, closeCanceledTicket, clearClosedTable, hideTicketTabs, revealTicketTab } from "../stores/restaurantStore";
+import useRestaurantStore, { newTicket, openTableTicket, closeCanceledTicket, clearClosedTable, hideTicketTabs, revealTicketTab, finishPaidTicket } from "../stores/restaurantStore";
 import {
   SALES_CATEGORY,
   matchesSalesCategory,
@@ -384,11 +384,7 @@ export default function CounterList() {
       return;
     }
     try {
-      if (ticket?.billState !== "ISSUED") {
-        if (!can("bill"))
-          throw new Error("Permission requise : restaurant.bill");
-        await service.bill();
-      }
+      await service.preparePayment();
       setPaymentOpen(true);
     } catch {
       /* error shown by service */
@@ -1081,7 +1077,6 @@ export default function CounterList() {
               !items.length ||
               !cashSession ||
               !can("pay") ||
-              (ticket?.billState !== "ISSUED" && !can("bill")) ||
               (ticket?.status && ticket.status !== "UNPAID") ||
               service.busy ||
               sessionLoading
@@ -1147,14 +1142,16 @@ export default function CounterList() {
         ticket={ticket}
         scope={scope}
         onClose={() => setPaymentOpen(false)}
-        onSettled={async (result) => {
+        onSettled={(result) => {
           service.apply(result.order);
-          await service.safePrint(result.order.id);
-          await Promise.all([
-            service.refreshOrders(),
-            refresh(),
-            loadSession(),
-          ]);
+          if(result.order.status === "PAID"){
+            update(scope,state=>finishPaidTicket(state,result.order,result.tableClosed||Boolean(result.order.tableClosedAt)));
+            setPaymentOpen(false);
+            showToast({title:"Vente enregistrée",message:result.tableClosed?"Paiement confirmé. La table est libérée.":"Paiement confirmé. Le ticket est enregistré.",variant:"success"});
+          }
+          // Printing and refreshes run after confirmation and cannot block the sale.
+          void service.safePrint(result.order.id);
+          void Promise.all([service.refreshOrders(),refresh(),loadSession()]).catch(()=>{});
         }}
       />
       <RestaurantApprovalModal />

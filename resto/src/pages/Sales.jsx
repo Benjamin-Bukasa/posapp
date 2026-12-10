@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import RestaurantPrintBacklog from "../components/ui/restaurantPrintBacklog";
 import RestaurantCancellationHistory from "../components/ui/restaurantCancellationHistory";
 import DataTable from "../components/ui/datatable";
 import DropdownAction from "../components/ui/dropdownAction";
@@ -665,6 +666,7 @@ function Sales() {
         }}
       />
 
+      {canReadSales && <RestaurantPrintBacklog />}
       {canReadSales && <RestaurantCancellationHistory />}
       <SaleEditModal
         isOpen={Boolean(selectedSale)}

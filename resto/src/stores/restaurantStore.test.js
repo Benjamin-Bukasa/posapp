@@ -111,3 +111,13 @@ test("closing an inactive tab leaves the selected command in place", async () =>
   assert.equal(result.activeId,"a");assert.deepEqual(result.hiddenTicketIds,["b"]);
   assert.equal(result.tickets.length,2);
 });
+
+test("a completed takeaway payment returns to a blank panel without closing other commands", async () => {
+  const {finishPaidTicket}=await import("./restaurantStore.js");
+  const state={activeId:"paid",tickets:[{id:"paid",serverId:"paid",status:"PAID",tableId:null,items:[{id:"meal"}]},{id:"other",tableId:"table-two",items:[{id:"drink"}]}]};
+  const result=finishPaidTicket(state,state.tickets[0],false);
+  assert.equal(result.tickets.find(item=>item.id===result.activeId).items.length,0);
+  assert.equal(result.tickets.find(item=>item.id===result.activeId).tableId,null);
+  assert.ok(result.hiddenTicketIds.includes("paid"));
+  assert.ok(result.tickets.some(item=>item.id==="other"));
+});

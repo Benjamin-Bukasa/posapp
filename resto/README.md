@@ -92,7 +92,7 @@ La commande de cuisine est distincte du paiement :
 3. **Lancer la suite** est disponible directement sur le séparateur d’un groupe enregistré en attente. **Servi** confirme le service du groupe lancé. Ces actions conservent la permission `restaurant.courses`.
 4. Avant lancement de l’addition, ajoutez ou corrigez les lignes, puis **Enregistrer l’addition**. La cuisine reçoit un bon de modification. Une ligne servie reste corrigeable selon les permissions accordées.
 5. **Annuler la commande** est autorisé avec ou sans addition émise/imprimée tant que la commande ne contient aucun règlement. Le motif est obligatoire, y compris pour une nouvelle commande. **Caisse et vente → Commandes restaurant annulées** conserve les articles, la date, le responsable et le motif. Permissions : `restaurant.cancel` pour annuler et `sales.read` pour consulter cet historique. **Annuler l’addition** reste disponible pour réouvrir une addition avant correction sans annuler la commande.
-6. **Addition** fige la commande et imprime une addition non réglée à la caisse. **Encaisser la commande** utilise le paiement existant et produit la facture réglée uniquement à la caisse. Le serveur verrouille la commande pendant le paiement et refuse une seconde vente ou une modification concurrente.
+6. **Addition** fige la commande et imprime une addition non réglée à la caisse. **Encaisser la commande** ouvre directement le paiement simple, sans exiger une addition préalable. La confirmation enregistre la vente et produit la facture réglée uniquement à la caisse. Le serveur verrouille la commande pendant le paiement et refuse une seconde vente ou une modification concurrente.
 
 Les tickets non envoyés restent locaux. Après envoi, les commandes sont partagées entre les postes de la même boutique et actualisées périodiquement. Les modifications concurrentes sont détectées ; rechargez la version serveur avant de reprendre. Les ventes et règlements suivent le parcours restaurant décrit ci-dessous. Le stock est débité à la préparation, ou au premier règlement si celui-ci intervient avant la préparation.
 
@@ -158,7 +158,7 @@ Les profils de permissions affichent le module **Restaurant - caisse et service*
 | Transférer des articles | `restaurant.transfer` |
 | Partager une note | `restaurant.split` |
 | Lancer une suite / marquer servi | `restaurant.courses` |
-| Encaisser l’addition lancée | `restaurant.pay` |
+| Encaisser une commande ou une addition | `restaurant.pay` |
 | Imprimer/reprendre bons et factures | `restaurant.print` |
 | Ticket détaillé de clôture | `restaurant.closure_print` |
 
@@ -249,3 +249,16 @@ Avant de déployer cette fonctionnalité, appliquer la migration `20261202120000
 Après déploiement HTTPS, ouvrir `resto` puis cliquer **Installer l’application** dans la sidebar. Chrome et Edge proposent leur fenêtre d’installation lorsque le navigateur juge le site installable. Sinon, le bouton affiche les instructions du navigateur. Sur iPhone/iPad : Safari → Partager → Sur l’écran d’accueil → Ajouter.
 
 Le manifeste utilise le nom **POSapp Resto**, les icônes 192/512 pixels et le mode autonome. Le cache hors connexion existant est conservé ; les requêtes API et paiements ne sont pas mis en cache. Le service worker est enregistré uniquement dans le build de production. Pour vérifier localement, lancer `npm.cmd run build` puis `npm.cmd run preview` et utiliser localhost. `npm.cmd run dev` ne suffit pas pour tester le service worker.
+
+
+### Encaissement simplifié et fermeture automatique
+
+Cliquer **Encaisser la commande**, choisir le moyen de paiement, puis **Encaisser**. Le montant exact est prérempli ; le montant reçu en espèces est facultatif si le client donne le montant exact. Les paiements partiels, par articles/personnes et multi-moyens restent accessibles derrière **Paiement partiel, partagé ou plusieurs moyens**.
+
+Le paiement simple prépare la commande sans lancer une impression d’addition ni attendre l’imprimante. Le serveur peut émettre l’addition dans la même transaction que le premier paiement (permission `restaurant.pay`). Le bouton **Addition** et sa permission `restaurant.bill` restent dédiés à une addition émise séparément.
+
+Au règlement complet, le ticket est retiré de l’affichage et le panneau revient à un ticket vierge. Le serveur ferme automatiquement la table si toutes ses notes sont réglées ou annulées, sans exiger la permission de fermeture manuelle. Une note impayée ou un règlement partiel garde la table ouverte. Le suivi cuisine des préparations non servies continue même après paiement.
+
+Les impressions démarrent après la confirmation, en arrière-plan. Une erreur d’imprimante ne remet pas en cause la vente ni la libération de la table. Les travaux non confirmés restent accessibles dans **Caisse et vente → Impressions en attente**. Les mêmes identifiants de règlement sont réutilisés après une réponse réseau incertaine pour éviter un double paiement.
+
+Redéployer le serveur et `resto` ensemble. Cette évolution utilise la migration de fermeture des tables `20261202120000_restaurant_table_closure` déjà fournie. Tests serveur : `npm.cmd run test:restaurant-checkout`.
