@@ -1,3 +1,4 @@
+import { normalizeReceiptSettings } from "./receiptSettings.js";
 import { serviceGroup } from "./restaurant.js";
 import { convertToPrimaryAmount, formatPrimaryAmount } from "./currency.js";
 import buildEscPosReceipt from "./escposReceipt.js";
@@ -45,7 +46,7 @@ const ascii = (text) =>
     .replace(/[^\x20-\x7E\n]/g, " ");
 const line = (item) =>
   `${item.quantity} x ${item.product}${item.options?.length ? "\n   " + item.options.map((option) => option.label).join(", ") : ""}${item.note ? `\n   NOTE: ${item.note}` : ""}`;
-export const buildRestaurantSlip = (job, receiptSettings = {}) => {
+const buildRestaurantSlipBody = (job, receiptSettings = {}) => {
   const data = job.payload;
   if (job.destination === "CASH" && data.kind === "SETTLEMENT") {
     const text =
@@ -60,7 +61,7 @@ export const buildRestaurantSlip = (job, receiptSettings = {}) => {
       new Date(data.createdAt).toLocaleString("fr-FR") +
       "\n" +
       data.items
-        .map((item) => line(item) + (item.isGift ? " - OFFERT" : ""))
+        .map((item) => line(item) + (item.isGift ? " - OFFERT" : "\n  " + formatPrimaryAmount(convertToPrimaryAmount(item.unitPrice,item.currencyCode,data.currencySettings),data.currencySettings) + " / unite - " + formatPrimaryAmount(convertToPrimaryAmount(item.unitPrice,item.currencyCode,data.currencySettings) * item.quantity,data.currencySettings)))
         .join("\n") +
       "\n------------------------------\nTOTAL: " +
       formatPrimaryAmount(data.total, data.currencySettings) +
@@ -211,6 +212,27 @@ ${data.name} - ${data.mode}
     86,
     0,
   ]);
+};
+// Keep the same shop header, paper width and footer as the cashier receipt.
+export const buildRestaurantSlip = (job, receiptSettings = {}, context = {}) => {
+  const data = job.payload;
+  const raw = buildRestaurantSlipBody(job, receiptSettings);
+  if (job.destination === "CASH" && data.kind === "RECEIPT") return raw;
+  const settings = normalizeReceiptSettings(receiptSettings);
+  const width = settings.paperFormat === "58mm" ? 32 : 48;
+  const header = [];
+  if (settings.showStoreName) header.push(data.storeName || context.storeName || "POSapp");
+  if (settings.showBusinessName) header.push(data.businessName || context.businessName || "POSapp");
+  if (settings.showHeaderText && settings.headerText) header.push(settings.headerText);
+  if (settings.showCashier && (data.cashierName || context.cashierName)) header.push("Imprime par: " + (data.cashierName || context.cashierName));
+  const wrap = value => ascii(value).split("\n").flatMap(line => {
+    const result = [];
+    while(line.length > width) {let end = line.lastIndexOf(" ", width); if(end < 1) end = width;result.push(line.slice(0,end));line=line.slice(end).trimStart();}
+    return [...result,line];
+  }).join("\n");
+  const body = wrap(new TextDecoder().decode(raw.slice(2,-3)).trimEnd());
+  const footer = settings.showFooterText ? wrap(settings.footerText || "Merci pour votre achat") : "";
+  return new Uint8Array([27,64,27,97,1,...new TextEncoder().encode(wrap(header.join("\n"))+"\n"),27,97,0,...new TextEncoder().encode("-".repeat(width)+"\n"+body+"\n"+"-".repeat(width)+"\n"),27,97,1,...new TextEncoder().encode(footer+"\n\n\n"),29,86,0]);
 };
 export const ticketSignature = (ticket) =>
   JSON.stringify({

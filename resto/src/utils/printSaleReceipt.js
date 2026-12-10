@@ -1,7 +1,7 @@
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
-} from "./receiptSettings";
+} from "./receiptSettings.js";
 
 const escapeHtml = (value) =>
   String(value ?? "")
@@ -130,12 +130,16 @@ const buildTotalsRows = ({
     .join("");
 };
 
-const buildReceiptHtml = ({
+export const buildReceiptHtml = ({
   order,
   amountReceived,
   cashierName,
   storeName,
   businessName,
+  documentTitle = "",
+  documentMeta = "",
+  itemRowsHtml,
+  totalsRowsHtml,
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
@@ -150,8 +154,8 @@ const buildReceiptHtml = ({
     Math.abs(originalPaid - paid) > 0.005;
   const change = Math.max(0, paid - total);
   const paperWidth = settings.paperFormat === "58mm" ? "58mm" : "80mm";
-  const lineItemsHtml = buildReceiptLineItems({ order, currencyCode, settings });
-  const totalsRows = buildTotalsRows({
+  const lineItemsHtml = itemRowsHtml ?? buildReceiptLineItems({ order, currencyCode, settings });
+  const totalsRows = totalsRowsHtml ?? buildTotalsRows({
     order,
     payment,
     currencyCode,
@@ -273,6 +277,8 @@ const buildReceiptHtml = ({
             }
           </div>
 
+          ${documentTitle ? `<div class="title center">${escapeHtml(documentTitle)}</div>` : ""}
+          ${documentMeta ? `<div class="meta" style="white-space:pre-wrap">${escapeHtml(documentMeta)}</div>` : ""}
           <div class="divider"></div>
 
           ${
