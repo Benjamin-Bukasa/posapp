@@ -11,10 +11,14 @@ export const newTicket = (name = "Nouvelle commande") => ({
   createdAt: new Date().toISOString(),
 });
 export const emptyWorkspace = () => {
-  const ticket = newTicket();
-  return { categoryId: "", activeId: ticket.id, tickets: [ticket] };
+  return { categoryId: "", activeId: null, tickets: [] };
 };
 
+export function finishPaidTicket(workspace, order, tableClosed) {
+  if(tableClosed && order.tableId) return clearClosedTable(workspace,order.tableId);
+  const state=hideTicketTabs(workspace,[order.id]);
+  return {...state,activeId:null};
+}
 export function revealTicketTab(workspace, ticketId) {
   if (!workspace.tickets.some(ticket => ticket.id === ticketId)) return workspace;
   return {...workspace,activeId:ticketId,hiddenTicketIds:(workspace.hiddenTicketIds||[]).filter(id=>id!==ticketId)};
@@ -25,22 +29,18 @@ export function hideTicketTabs(workspace, ticketIds) {
   const tickets = workspace.tickets.filter(ticket => !(close.has(ticket.id) && !ticket.serverId && !ticket.items.length && !Number(ticket.covers||0) && !Number(ticket.discountAmount||0) && !ticket.discountReason && !pending.has(ticket.id)));
   const hidden = new Set([...(workspace.hiddenTicketIds||[]),...ticketIds]);
   let active = tickets.find(ticket=>ticket.id===workspace.activeId&&!hidden.has(ticket.id)) || tickets.find(ticket=>!hidden.has(ticket.id));
-  if (!active) {active=newTicket();tickets.push(active);}
-  return {...workspace,tickets,activeId:active.id,hiddenTicketIds:[...hidden].filter(id=>tickets.some(ticket=>ticket.id===id))};
+  return {...workspace,tickets,activeId:active?.id ?? null,hiddenTicketIds:[...hidden].filter(id=>tickets.some(ticket=>ticket.id===id))};
 }
 export function clearClosedTable(workspace, tableId) {
   const removed = workspace.tickets.filter(ticket => ticket.tableId === tableId);
   const tickets = workspace.tickets.filter(ticket => ticket.tableId !== tableId);
-  let blank = tickets.find(ticket => !ticket.serverId && !ticket.tableId && !ticket.items.length);
-  if (!blank) {blank = newTicket();tickets.push(blank);}
-  return {...workspace,tickets,activeId:blank.id,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),...removed.filter(ticket=>ticket.serverId).map(ticket=>ticket.serverId)])]};
+  return {...workspace,tickets,activeId:null,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),...removed.filter(ticket=>ticket.serverId).map(ticket=>ticket.serverId)])]};
 }
 export function closeCanceledTicket(workspace, ticketId) {
   const ticket = workspace.tickets.find(item => item.id === ticketId);
   if (!ticket || ticket.status !== "CANCELED") return workspace;
   const tickets = workspace.tickets.filter(item => item.id !== ticketId);
-  if (!tickets.length) tickets.push(newTicket());
-  return {...workspace,tickets,activeId:workspace.activeId===ticketId?tickets[0].id:workspace.activeId,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),ticket.serverId||ticket.id])]};
+  return {...workspace,tickets,activeId:workspace.activeId===ticketId?null:workspace.activeId,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),ticket.serverId||ticket.id])]};
 }
 export function normalizeTableDrafts(workspace) {
   const pending = new Set((workspace.pendingOperations || []).map(operation => operation.ticketId));
@@ -64,6 +64,15 @@ export function openTableTicket(workspace, table, preferredId, allowCreate = tru
   return {...current,tickets:[...current.tickets,ticket],activeId:ticket.id};
 }
 
+export function migrateWorkspaceState(state) {
+  const workspaces = Object.fromEntries(Object.entries(state.workspaces || {}).map(([scope, workspace]) => {
+    const pending = new Set((workspace.pendingOperations || []).map(item => item.ticketId));
+    const tickets = workspace.tickets.filter(ticket => ticket.serverId || ticket.tableId || ticket.items.length || Number(ticket.covers || 0) || Number(ticket.discountAmount || 0) || ticket.discountReason || ticket.wasteReason || pending.has(ticket.id) || ticket.name !== "Nouvelle commande");
+    return [scope, {...workspace, tickets, activeId: tickets.some(ticket => ticket.id === workspace.activeId) ? workspace.activeId : null}];
+  }));
+  return {...state, workspaces};
+}
+
 const useRestaurantStore = create(
   persist(
     (set) => ({
@@ -81,7 +90,7 @@ const useRestaurantStore = create(
           };
         }),
     }),
-    { name: "resto.workspaces", version: 1 },
+    { name: "resto.workspaces", version: 2, migrate: migrateWorkspaceState },
   ),
 );
 export default useRestaurantStore;

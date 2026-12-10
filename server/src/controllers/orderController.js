@@ -1,4 +1,5 @@
 const {cashierCategoryWhere}=require("../utils/cashierCategory");
+const {cashierOrderScope}=require("../utils/cashierOrderScope");
 const { randomUUID } = require("crypto");
 const restaurantService = require("../services/restaurantOrderService");
 const prisma = require("../config/prisma");
@@ -657,8 +658,12 @@ const listOrders = async (req, res) => {
       }
     : {};
 
+  const allowedCategoryIds = req.query?.salesChannel
+    ? await require("../services/restaurantConfigurationService").allowedCategories(prisma,req.user)
+    : [];
   const where = {
     tenantId: req.user.tenantId,
+    ...cashierOrderScope(req.query,req.user.tenantId,allowedCategoryIds),
     ...(status ? { status } : {}),
     ...(storeId ? { storeId } : {}),
     ...(customerId ? { customerId } : {}),

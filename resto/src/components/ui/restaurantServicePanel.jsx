@@ -43,7 +43,7 @@ export function RestaurantPrinterModal({ open, onClose }) {
     <Modal
       isOpen={open}
       title="Imprimantes cuisine et caisse"
-      description="Indiquez les noms exacts des imprimantes Windows. Les deux destinations doivent être distinctes. Aucun document n’utilise l’imprimante par défaut."
+      description="Indiquez les noms exacts des imprimantes Windows. Choisissez une imprimante commune ou deux imprimantes distinctes. Aucun document n’utilise l’imprimante par défaut."
       confirmLabel="Enregistrer"
       onCancel={() => {
         setDraft(null);
@@ -58,7 +58,7 @@ export function RestaurantPrinterModal({ open, onClose }) {
           return;
         }
         setError("");
-        configure(values);
+        configure(values.sharedPrinter ? {...values, cashUrl: values.kitchenUrl, cashPrinter: values.kitchenPrinter} : values);
         setDraft(null);
         onClose();
       }}
@@ -68,10 +68,14 @@ export function RestaurantPrinterModal({ open, onClose }) {
           {error}
         </p>
       )}
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={Boolean(values.sharedPrinter)} onChange={event => setDraft({...values, sharedPrinter: event.target.checked})} />
+        Utiliser une seule imprimante pour la cuisine et la caisse
+      </label>
       {[
-        ["kitchen", "Cuisine · bons de commande"],
+        ["kitchen", values.sharedPrinter ? "Imprimante commune · cuisine et caisse" : "Cuisine · bons de commande"],
         ["cash", "Caisse · additions et factures"],
-      ].map(([key, label]) => (
+      ].filter(([key]) => !values.sharedPrinter || key === "kitchen").map(([key, label]) => (
         <fieldset className="restaurant-printer-fields" key={key}>
           <legend>{label}</legend>
           <label>

@@ -50,7 +50,7 @@ router.post("/approvals", async (req, res) =>
 );
 router.get("/kitchen", permission("restaurant.kitchen"), async (req, res) =>
   res.json(
-    (await core.list(req.user, req.query)).filter(
+    (await core.list(req.user, {...req.query,includeClosedService:true})).filter(
       (order) =>
         order.status !== "CANCELED" &&
         order.items.some((item) => item.stage !== "SERVED"),

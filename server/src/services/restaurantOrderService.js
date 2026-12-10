@@ -475,12 +475,13 @@ const list = async (user, query = {}) => {
       WHERE product."id" IS NULL OR ($3::text IS NOT NULL AND product."categoryId" IS DISTINCT FROM $3) OR ($3::text IS NULL AND $4::text IS NOT NULL AND LOWER(category."name") IS DISTINCT FROM LOWER($4))
     ))
     AND ("status"='UNPAID' OR EXISTS (SELECT 1 FROM "restaurantPrintJobs" job WHERE job."orderId"=restaurant."id" AND job."printedAt" IS NULL AND job."supersededAt" IS NULL)
-      OR ("status"='PAID' AND "tableClosedAt" IS NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements("items") item WHERE item->>'stage'<>'SERVED')))
+      OR ("status"='PAID' AND ("tableClosedAt" IS NULL OR $5::boolean) AND EXISTS (SELECT 1 FROM jsonb_array_elements("items") item WHERE item->>'stage'<>'SERVED')))
     ORDER BY "createdAt" ASC`,
     user.tenantId,
     user.storeId,
     String(query.categoryId || "").trim() || null,
     String(query.categoryName || "").trim() || null,
+    query.includeClosedService === true,
   );
   const permitted = [];
   for (const order of result) {

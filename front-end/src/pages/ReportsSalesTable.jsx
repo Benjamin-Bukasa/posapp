@@ -1,8 +1,9 @@
+import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import DataTable from "../components/ui/datatable";
 import Badge from "../components/ui/badge";
 import { getCurrentUser } from "../utils/currentUser";
-import { apiGet } from "../services/apiClient";
+import { apiGet, buildQuery } from "../services/apiClient";
 import { formatAmount, formatDate, formatName, shortId } from "../utils/formatters";
 import useToastStore from "../stores/toastStore";
 import useCurrencyStore from "../stores/currencyStore";
@@ -57,7 +58,7 @@ function ReportsSalesTable() {
     const load = async () => {
       setLoading(true);
       try {
-        const data = await apiGet("/api/orders");
+        const data = await apiGet("/api/orders?" + buildQuery(salesCategoryQuery()));
         if (!isMounted) return;
         const list = Array.isArray(data?.data) ? data.data : data;
         setOrders(Array.isArray(list) ? list : []);

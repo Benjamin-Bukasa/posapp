@@ -28,7 +28,7 @@ const normalizeDestination = (url, printer) => {
 export const printerTarget = (settings, destination) => {
   if (!["KITCHEN", "CASH"].includes(destination))
     throw new Error("Destination d’impression inconnue.");
-  const prefix = destination === "KITCHEN" ? "kitchen" : "cash";
+  const prefix = settings.sharedPrinter || destination === "KITCHEN" ? "kitchen" : "cash";
   const url = settings[`${prefix}Url`]?.trim();
   const printer = settings[`${prefix}Printer`]?.trim();
   if (!url || !printer)
@@ -36,15 +36,6 @@ export const printerTarget = (settings, destination) => {
       `Configurez explicitement l’imprimante ${destination === "KITCHEN" ? "de cuisine" : "de caisse"}. Aucun ticket n’est envoyé à l’imprimante par défaut.`,
     );
   normalizeDestination(url, printer);
-  if (
-    settings.kitchenPrinter &&
-    settings.cashPrinter &&
-    normalizeDestination(settings.kitchenUrl, settings.kitchenPrinter) ===
-      normalizeDestination(settings.cashUrl, settings.cashPrinter)
-  )
-    throw new Error(
-      "La cuisine et la caisse doivent utiliser deux imprimantes distinctes.",
-    );
   return { url: url.replace(/\/$/, ""), printer };
 };
 const ascii = (text) =>

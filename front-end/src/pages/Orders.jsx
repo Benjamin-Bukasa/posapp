@@ -1,3 +1,4 @@
+import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   EllipsisVertical,
@@ -14,7 +15,7 @@ import Badge from "../components/ui/badge";
 import StatCard from "../components/ui/statCard";
 import useToastStore from "../stores/toastStore";
 import useCurrencyStore from "../stores/currencyStore";
-import { apiGet } from "../services/apiClient";
+import { apiGet, buildQuery } from "../services/apiClient";
 import {
   formatAmount,
   formatDate,
@@ -109,7 +110,7 @@ function Orders() {
     const load = async () => {
       setLoading(true);
       try {
-        const data = await apiGet("/api/orders");
+        const data = await apiGet("/api/orders?" + buildQuery(salesCategoryQuery()));
         if (!isMounted) return;
         const list = Array.isArray(data?.data) ? data.data : data;
         setOrders(Array.isArray(list) ? list : []);

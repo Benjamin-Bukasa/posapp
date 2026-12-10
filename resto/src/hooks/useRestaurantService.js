@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import useAuthStore from "../stores/authStore";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import { apiGet, apiPost } from "../services/apiClient";
-import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
+import useRestaurantStore from "../stores/restaurantStore";
 import { printPendingRestaurantJobs } from "../utils/restaurantPrintQueue";
 import useToastStore from "../stores/toastStore";
 import {
@@ -54,7 +54,7 @@ export default function useRestaurantService({
               !ticket.serverId &&
               !orders.some((order) => order.id === ticket.id),
           );
-          const live = orders.filter(order => !(["CANCELED","PAID"].includes(order.status) && state.closedTicketIds?.includes(order.id))).map((order) => {
+          const live = orders.filter(order => !(["CANCELED","PAID"].includes(order.status) && (order.tableClosedAt || state.closedTicketIds?.includes(order.id)))).map((order) => {
             const local = state.tickets.find(
               (ticket) => ticket.serverId === order.id,
             );
@@ -67,13 +67,12 @@ export default function useRestaurantService({
             return serverTicket(order, productRef.current);
           });
           const tickets = [...drafts, ...live];
-          if (!tickets.length) tickets.push(newTicket());
           return {
             ...state,
             tickets,
             activeId: tickets.some((ticket) => ticket.id === state.activeId)
               ? state.activeId
-              : tickets[0].id,
+              : null,
           };
         });
         setError("");
@@ -307,7 +306,13 @@ export default function useRestaurantService({
       await safePrint(ticket.serverId);
       await refreshOrders();
     });
-  const bill = () =>
+  const preparePayment = () => run(async () => {
+    if (!navigator.onLine) throw new Error("Connexion requise pour encaisser.");
+    const ticket = await persistTicket();
+    if (ticket.queued) throw new Error("Synchronisez la commande avant de l’encaisser.");
+    return ticket;
+  });
+  const bill = ({print = true, refresh = true} = {}) =>
     run(async () => {
       if (!navigator.onLine)
         throw new Error("Connexion requise pour lancer l’addition.");
@@ -319,8 +324,8 @@ export default function useRestaurantService({
           revision: ticket.revision,
         }),
       );
-      await safePrint(ticket.serverId);
-      await refreshOrders();
+      if(print)await safePrint(ticket.serverId);
+      if(refresh)await refreshOrders();
       return issued;
     });
   const voidBill = (reason) =>
@@ -387,6 +392,7 @@ export default function useRestaurantService({
     redistribute,
     retry,
     refreshOrders,
+    preparePayment,
     printPending,
     safePrint,
     current,

@@ -14,7 +14,9 @@
     "test:restaurant-cancellation": "node --test restaurant-cancel-backend.test.cjs restaurant-cancellation-history.test.cjs restaurant-service.test.cjs",
     "test:restaurant-table-closure": "node --test restaurant-table-closure.test.cjs",
     "test:component-creation": "node --test component-creation.test.cjs",
-    "test:restaurant": "node --test restaurant-service.test.cjs restaurant-cashier.test.cjs restaurant-platform.test.cjs restaurant-cash-lock.test.cjs restaurant-platform.integration.test.cjs restaurant-table-closure.test.cjs restaurant-cancel-backend.test.cjs restaurant-cancellation-history.test.cjs"
+    "test:restaurant-checkout": "node --test restaurant-quick-checkout.test.cjs restaurant-table-closure.test.cjs",
+    "test:sales-categories": "node --test sales-category-scope.test.cjs cashier-channels.test.cjs",
+    "test:restaurant": "node --test restaurant-service.test.cjs restaurant-cashier.test.cjs restaurant-platform.test.cjs restaurant-cash-lock.test.cjs restaurant-platform.integration.test.cjs restaurant-table-closure.test.cjs restaurant-cancel-backend.test.cjs restaurant-cancellation-history.test.cjs restaurant-quick-checkout.test.cjs"
   },
   "keywords": [],
   "author": "",

@@ -1,3 +1,4 @@
+import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -100,7 +101,7 @@ function Dashboard() {
 
         const [ordersData, stockData, requestsData, inventoryData] = await Promise.all([
           canReadOrders
-            ? loadOrEmpty(() => apiGet(`/api/orders${suffix}`))
+            ? loadOrEmpty(() => apiGet("/api/orders?" + buildQuery({...salesCategoryQuery(),...(storeId ? {storeId} : {})})))
             : Promise.resolve([]),
           canReadStockEntries
             ? loadOrEmpty(() => apiGet(`/api/stock-entries${suffix}`))
