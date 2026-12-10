@@ -3515,6 +3515,21 @@ const componentProductForm = {
   buildRequest: (values) => buildProductRequest(values, "COMPONENT"),
 };
 
+const componentCreateForm = {
+  ...componentProductForm,
+  description: "Créez un composant et, si nécessaire, son article de vente. Collection, famille et sous-famille peuvent être créées par saisie de leur nom.",
+  fields: componentProductForm.fields.flatMap(field => {
+    if(field.name === "name") return [field,{name:"createArticle",label:"Faire de ce composant un article",type:"checkbox",initialValue:false,description:"Crée aussi un article de vente au même nom, prix et devise, composé de 1 unité de ce composant. Le composant reste géré en stock. Le code de scan sera attribué à l’article."}];
+    if(field.name === "familyId") return [
+      {name:"collectionName",label:"Collection",type:"text",maxLength:160,placeholder:"Saisir le nom de la collection",description:"Renseignez aussi une famille pour rattacher le composant à cette collection."},
+      {name:"familyName",label:"Famille",type:"text",maxLength:160,placeholder:"Saisir le nom de la famille"},
+    ];
+    if(field.name === "subFamilyId") return [{name:"subFamilyName",label:"Sous-famille",type:"text",maxLength:160,placeholder:"Saisir le nom de la sous-famille",description:"La sous-famille appartient à la famille saisie ci-dessus."}];
+    return [field];
+  }),
+  buildRequest: values => ({endpoint:"/api/products/components",method:"POST",body:{...buildProductRequest(values,"COMPONENT").body,createArticle:Boolean(values.createArticle),collectionName:compactValue(values.collectionName),familyName:compactValue(values.familyName),subFamilyName:compactValue(values.subFamilyName)}}),
+};
+
 const technicalSheetFields = [
   {
     name: "articleId",
@@ -4329,7 +4344,7 @@ export const createCatalog = {
   }),
   "/configurations/articles/produits": createForm({
     createPath: "/configurations/articles/produits/nouveau",
-    ...componentProductForm,
+    ...componentCreateForm,
   }),
   "/configurations/articles/articles": createForm({
     createPath: "/configurations/articles/articles/nouveau",
