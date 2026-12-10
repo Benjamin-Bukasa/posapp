@@ -29,7 +29,6 @@ import useCurrencyStore from "../stores/currencyStore";
 import useReceiptSettingsStore from "../stores/receiptSettingsStore";
 import useRestaurantService from "../hooks/useRestaurantService";
 import RestaurantServicePanel, {
-  RestaurantPrinterModal,
   RestaurantLineService,
   RestaurantOrderActions,
   RestaurantGroupActions,
@@ -113,7 +112,6 @@ export default function CounterList() {
   const [family, setFamily] = useState("");
   const [availableOnly, setAvailableOnly] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const [printersOpen, setPrintersOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
@@ -440,17 +438,6 @@ export default function CounterList() {
             aria-label="Actualiser le catalogue"
           >
             <RefreshCw size={18} />
-          </button>
-          <button
-            className="quiet-button"
-            disabled={
-              service.busy ||
-              paymentOpen ||
-              (!can("print") && !can("closure_print"))
-            }
-            onClick={() => setPrintersOpen(true)}
-          >
-            Imprimantes
           </button>
         <RestaurantThemeControl />
         <RestaurantClosureControl
@@ -1140,10 +1127,6 @@ export default function CounterList() {
             setOpeningCash(false);
           }
         }}
-      />
-      <RestaurantPrinterModal
-        open={printersOpen}
-        onClose={() => setPrintersOpen(false)}
       />
       <RestaurantPaymentModal
         open={paymentOpen}

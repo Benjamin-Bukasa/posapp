@@ -1,11 +1,11 @@
 ﻿import { apiGet, apiPost } from "../services/apiClient";
-import useRestaurantPrinterStore from "../stores/restaurantPrinterStore";
-import { printerTarget, buildRestaurantSlip } from "./restaurantService";
+import { restaurantPrinterTarget } from "./restaurantPrinterTarget";
+import { buildRestaurantSlip } from "./restaurantService";
 import { printBytesViaLocalService } from "./localPrintService";
 export async function printPendingRestaurantJobs(id, receiptSettings, forceReprint = false) {
   const jobs = await apiGet(`/api/restaurant-orders/${id}/print-jobs`);
   for (const job of jobs) {
-    const target = printerTarget(useRestaurantPrinterStore.getState().settings, job.destination);
+    const target = await restaurantPrinterTarget(job.destination);
     const claimed = await apiPost(`/api/restaurant-orders/${id}/print-jobs/${job.id}/claim`, {});
     if (claimed.printed) continue;
     try {

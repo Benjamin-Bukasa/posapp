@@ -1,3 +1,5 @@
+import { RestaurantPrinterModal } from "../components/ui/restaurantServicePanel";
+import useRestaurantPrinterStore from "../stores/restaurantPrinterStore";
 import { printRestaurantClosure } from "../utils/restaurantClosure";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import React, { useEffect, useMemo, useState } from "react";
@@ -74,8 +76,9 @@ function Settings() {
   const preferenceLoading = useUserPreferenceStore((state) => state.loading);
   const preferenceSaving = useUserPreferenceStore((state) => state.saving);
 
+  const [restaurantPrintersOpen, setRestaurantPrintersOpen] = useState(false);
   const [printerForm, setPrinterForm] = useState({
-    printerMode: "browser",
+    printerMode: "local_service",
     printerServiceUrl: "",
     printerName: "",
     autoPrintReceipt: true,
@@ -284,9 +287,9 @@ function Settings() {
 
   useEffect(() => {
     setPrinterForm({
-      printerMode: preferences.printerMode || "browser",
-      printerServiceUrl: preferences.printerServiceUrl || "",
-      printerName: preferences.printerName || "",
+      printerMode: "local_service",
+      printerServiceUrl: useRestaurantPrinterStore.getState().settings.cashPrinter ? useRestaurantPrinterStore.getState().settings.cashUrl : preferences.printerServiceUrl || "",
+      printerName: useRestaurantPrinterStore.getState().settings.cashPrinter || preferences.printerName || "",
       autoPrintReceipt: preferences.autoPrintReceipt !== false,
       autoPrintClosureTicket: preferences.autoPrintClosureTicket !== false,
       autoPrintGeneralClosureTicket:
@@ -440,7 +443,10 @@ function Settings() {
 
   const handleSavePrinterSettings = async () => {
     try {
-      await savePreferences(printerForm);
+      const saved = await savePreferences({...printerForm, printerMode: "local_service"});
+      const store = useRestaurantPrinterStore.getState();
+      const url = saved.printerServiceUrl || import.meta.env.VITE_LOCAL_PRINTER_URL || "http://127.0.0.1:3210";
+      store.configure({...store.settings, cashUrl: url, cashPrinter: saved.printerName || "", ...(store.settings.sharedPrinter ? {kitchenUrl: url, kitchenPrinter: saved.printerName || ""} : {})});
       showToast({
         title: "Preferences enregistrees",
         message: "Les parametres imprimante et caisse ont ete sauvegardes.",
@@ -510,7 +516,7 @@ function Settings() {
           printerName: printerForm.printerName || undefined,
         });
       } else {
-        const printWindow = window.open("", "_blank");
+        const printWindow = null;
         if (!printWindow) {
           throw new Error(
             "Le navigateur a bloque l'ouverture du ticket. Autorise les popups pour cette application.",
@@ -628,7 +634,7 @@ function Settings() {
     const shouldAutoPrintClosure = canRestaurant(user,"closure_print") && printerForm.autoPrintClosureTicket !== false;
     const printWindow =
       shouldAutoPrintClosure && printerForm.printerMode === "browser"
-        ? window.open("", "_blank")
+        ? null
         : null;
 
     try {
@@ -758,7 +764,7 @@ function Settings() {
       printerForm.autoPrintGeneralClosureTicket !== false;
     const printWindow =
       shouldAutoPrintGeneral && printerForm.printerMode === "browser"
-        ? window.open("", "_blank")
+        ? null
         : null;
 
     try {
@@ -1193,6 +1199,9 @@ function Settings() {
             </div>
           </div>
 
+          <RestaurantPrinterModal open={restaurantPrintersOpen} onClose={() => { setRestaurantPrintersOpen(false); const settings = useRestaurantPrinterStore.getState().settings; setPrinterForm(current => ({...current, printerName: settings.cashPrinter || "", printerServiceUrl: settings.cashUrl || ""})); }} />
+          <button type="button" className="mt-4 rounded-xl border border-border px-4 py-2" onClick={() => setRestaurantPrintersOpen(true)}>Imprimantes cuisine et caisse</button>
+          <p className="mt-2 text-sm text-text-secondary">Impression automatique via le service local, sans nouvel onglet. Une imprimante commune ou deux destinations sont possibles.</p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-2">
               <label className="text-sm font-medium text-text-primary">
@@ -1208,7 +1217,6 @@ function Settings() {
                 }
                 className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none transition focus:border-accent"
               >
-                <option value="browser">Navigateur</option>
                 <option value="local_service">Service local ESC/POS</option>
               </select>
             </div>
