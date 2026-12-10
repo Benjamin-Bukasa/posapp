@@ -40,6 +40,23 @@ router.post(
   imageUpload.single("file"),
   productController.uploadProductImage
 );
+router.post("/components", auth, requirePermission("settings.create"), async(req,res)=>{
+  try {
+    await productController.ensureProductExtendedFields();
+    await require("../utils/productFamilyKindStore").ensureProductFamilyStructure();
+    const hierarchy=require("../utils/productCategoryHierarchyStore");
+    await hierarchy.ensureProductCollectionsTable();await hierarchy.ensureProductCategoryStructure();
+    const prisma=require("../config/prisma");
+    const currency=await require("../utils/currencySettings").loadTenantCurrencySettings(prisma,req.user.tenantId);
+    const result=await require("../services/componentCreationService").createComponentBundle(prisma,req.user,req.body||{},currency.primaryCurrencyCode);
+    return res.status(201).json(result);
+  }catch(error){
+    if(error.status)return res.status(error.status).json({message:error.message,code:error.code,existing:error.existing,canReuse:error.canReuse});
+    console.error("[COMPONENT_CREATE]",error.message);
+    return require("../utils/httpErrors").sendErrorResponse(res,error,"Impossible de créer le composant et son article.");
+  }
+});
+
 router.get("/:id", auth, productController.getProduct);
 router.post(
   "/",

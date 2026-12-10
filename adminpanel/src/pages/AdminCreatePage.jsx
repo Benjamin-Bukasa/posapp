@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { API_URL, ApiError, requestFormData, requestJson } from "../api/client";
+import ConfirmModal from "../components/ui/ConfirmModal";
 import SearchSelect from "../components/ui/SearchSelect";
 import PermissionMatrix from "../components/ui/PermissionMatrix";
 import ImageUploadField from "../components/ui/ImageUploadField";
@@ -268,9 +269,10 @@ const AdminCreatePage = () => {
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [loadingRecord, setLoadingRecord] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [referenceDuplicates,setReferenceDuplicates]=useState(null);
   const [uploadingFields, setUploadingFields] = useState({});
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [, setError] = useState("");
+  const [, setSuccess] = useState("");
   const watchEffectSignaturesRef = useRef({});
   const fieldEffectRunsRef = useRef({});
   const requiredPermissions = isEditing
@@ -735,8 +737,9 @@ const AdminCreatePage = () => {
     });
   };
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = async (event, reuseExistingReferences = false) => {
     event.preventDefault();
+    if (submitting) return;
 
     if (!formConfig) return;
     if (!accessToken) {
@@ -798,7 +801,7 @@ const AdminCreatePage = () => {
         await requestJson(request.endpoint, {
           token: accessToken,
           method: request.method || "POST",
-          body: request.body,
+          body: request.endpoint === "/api/products/components" ? {...request.body,reuseExistingReferences} : request.body,
         });
       }
 
@@ -832,6 +835,10 @@ const AdminCreatePage = () => {
         navigate(formConfig.resourcePath || "/dashboard", { replace: true });
       }, 500);
     } catch (requestError) {
+      if (requestError.payload?.code === "REFERENCE_EXISTS") {
+        setReferenceDuplicates({items:requestError.payload.existing||[],message:requestError.message,canReuse:requestError.payload.canReuse===true});
+        return;
+      }
       if (requestError instanceof ApiError && requestError.status === 401) {
         await logout();
         navigate("/login", { replace: true });
@@ -1060,6 +1067,15 @@ const AdminCreatePage = () => {
           </button>
         </div>
       </form>
+      <ConfirmModal isOpen={Boolean(referenceDuplicates)} title="Un élément existe déjà" confirmLabel={referenceDuplicates?.canReuse?"Utiliser les éléments existants":"Modifier la saisie"} cancelLabel="Revenir au formulaire" confirmTone="primary" onCancel={()=>setReferenceDuplicates(null)} onConfirm={()=>{
+        const reuse=referenceDuplicates?.canReuse;setReferenceDuplicates(null);
+        if(reuse)handleSubmit({preventDefault(){}},true);
+      }}>
+        <p className="text-sm">{referenceDuplicates?.message}</p>
+        <ul className="mt-3 space-y-2 text-sm">{referenceDuplicates?.items.map(item=><li key={item.type}>{item.label} « {item.name} » existe déjà.</li>)}</ul>
+        {referenceDuplicates?.canReuse&&<p className="mt-3 text-sm text-text-secondary">Vous pouvez réutiliser ces éléments sans créer de doublon, ou revenir au formulaire pour saisir un autre nom.</p>}
+      </ConfirmModal>
+
     </div>
   );
 };
