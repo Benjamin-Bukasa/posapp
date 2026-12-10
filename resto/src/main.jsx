@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router-dom";
 import "./index.css";
 import routes from "./routes/router";
+import usePwaStore from "./stores/pwaStore";
 import useThemeStore from "./stores/themeStore";
 import useAuthStore from "./stores/authStore";
 import useCurrencyStore from "./stores/currencyStore";
@@ -16,6 +17,7 @@ const buildRealtimeScope = (state) =>
     ? `${state.user.tenantId || "tenant"}:${state.user.id}`
     : null;
 
+usePwaStore.getState().init();
 useThemeStore.getState().initTheme();
 useAuthStore.getState().init();
 useRealtimeStore.getState().setPersistenceScope(buildRealtimeScope(useAuthStore.getState()));

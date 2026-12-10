@@ -15,6 +15,26 @@ export const emptyWorkspace = () => {
   return { categoryId: "", activeId: ticket.id, tickets: [ticket] };
 };
 
+export function revealTicketTab(workspace, ticketId) {
+  if (!workspace.tickets.some(ticket => ticket.id === ticketId)) return workspace;
+  return {...workspace,activeId:ticketId,hiddenTicketIds:(workspace.hiddenTicketIds||[]).filter(id=>id!==ticketId)};
+}
+export function hideTicketTabs(workspace, ticketIds) {
+  const close = new Set(ticketIds);
+  const pending = new Set((workspace.pendingOperations||[]).map(operation=>operation.ticketId));
+  const tickets = workspace.tickets.filter(ticket => !(close.has(ticket.id) && !ticket.serverId && !ticket.items.length && !Number(ticket.covers||0) && !Number(ticket.discountAmount||0) && !ticket.discountReason && !pending.has(ticket.id)));
+  const hidden = new Set([...(workspace.hiddenTicketIds||[]),...ticketIds]);
+  let active = tickets.find(ticket=>ticket.id===workspace.activeId&&!hidden.has(ticket.id)) || tickets.find(ticket=>!hidden.has(ticket.id));
+  if (!active) {active=newTicket();tickets.push(active);}
+  return {...workspace,tickets,activeId:active.id,hiddenTicketIds:[...hidden].filter(id=>tickets.some(ticket=>ticket.id===id))};
+}
+export function clearClosedTable(workspace, tableId) {
+  const removed = workspace.tickets.filter(ticket => ticket.tableId === tableId);
+  const tickets = workspace.tickets.filter(ticket => ticket.tableId !== tableId);
+  let blank = tickets.find(ticket => !ticket.serverId && !ticket.tableId && !ticket.items.length);
+  if (!blank) {blank = newTicket();tickets.push(blank);}
+  return {...workspace,tickets,activeId:blank.id,closedTicketIds:[...new Set([...(workspace.closedTicketIds||[]),...removed.filter(ticket=>ticket.serverId).map(ticket=>ticket.serverId)])]};
+}
 export function closeCanceledTicket(workspace, ticketId) {
   const ticket = workspace.tickets.find(item => item.id === ticketId);
   if (!ticket || ticket.status !== "CANCELED") return workspace;
@@ -38,7 +58,7 @@ export function normalizeTableDrafts(workspace) {
 export function openTableTicket(workspace, table, preferredId, allowCreate = true) {
   const current = normalizeTableDrafts(workspace);
   const existing = current.tickets.find(ticket => ticket.id === preferredId && !ticket.tableClosedAt) || current.tickets.find(ticket => ticket.tableId === table.id && !ticket.tableClosedAt && (!ticket.status || ticket.status === "UNPAID"));
-  if (existing) return {...current,activeId:existing.id};
+  if (existing) return revealTicketTab(current,existing.id);
   if (!allowCreate) return current;
   const ticket = {...newTicket("Table " + table.number),tableId:table.id};
   return {...current,tickets:[...current.tickets,ticket],activeId:ticket.id};

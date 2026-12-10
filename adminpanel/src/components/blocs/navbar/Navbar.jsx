@@ -60,7 +60,7 @@ const Navbar = () => {
 
   const scopeItems = [
     { id: "all", label: "Tous" },
-    { id: "products", label: "Produits" },
+    { id: "products", label: "Composants" },
     { id: "categories", label: "Categories" },
     { id: "users", label: "Utilisateurs" },
   ];
@@ -146,7 +146,7 @@ const Navbar = () => {
 
   const resolveSearchTarget = () => {
     const scope = searchScope.toLowerCase();
-    if (scope === "produits") return "/configurations/articles/produits";
+    if (scope === "composants") return "/configurations/articles/produits";
     if (scope === "categories") return "/configurations/articles/categorie";
     if (scope === "utilisateurs") return "/configurations/utilisateur/liste-utilisateurs";
     return location.pathname;

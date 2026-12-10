@@ -29,7 +29,7 @@ export default function InventoryCategoryFilter({ value, onChange, sessions = fa
           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
         </select>
       </label>
-      <p className="text-xs text-text-secondary">{sessions ? "Sessions contenant des produits de cette catégorie. Les totaux restent ceux de la session complète." : "Toutes les activités sont affichées par défaut. Choisissez une catégorie pour filtrer les produits et leurs exports Excel/PDF."}</p>
+      <p className="text-xs text-text-secondary">{sessions ? "Sessions contenant des composants de cette catégorie. Les totaux restent ceux de la session complète." : "Toutes les activités sont affichées par défaut. Choisissez une catégorie pour filtrer les composants et leurs exports Excel/PDF."}</p>
       {error && <p role="alert" className="w-full text-sm text-danger">{error}</p>}
     </section>
   );

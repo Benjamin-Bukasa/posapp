@@ -13,15 +13,15 @@ const exactTranslations = new Map([
   ["Phone required for SMS delivery.", "Le numero de telephone est requis pour l'envoi par SMS."],
   ["User not found.", "Utilisateur introuvable."],
   ["Customer not found.", "Client introuvable."],
-  ["Product not found.", "Produit introuvable."],
+  ["Product not found.", "Composant introuvable."],
   ["Invalid sale.", "Vente invalide."],
   ["Invalid article selected.", "Article invalide selectionne."],
   ["Received amount must cover the sale total.", "Le montant recu doit couvrir le total de la vente."],
-  ["Insufficient stock for the selected product.", "Stock insuffisant pour le produit selectionne."],
+  ["Insufficient stock for the selected product.", "Stock insuffisant pour le composant selectionne."],
   ["components array required.", "La liste des composants est requise."],
   ["Only ARTICLE products can have a technical sheet.", "Seuls les articles peuvent avoir une fiche technique."],
   ["An article cannot include itself as a component.", "Un article ne peut pas se contenir lui-meme comme composant."],
-  ["Unable to create product.", "Impossible de creer le produit."],
+  ["Unable to create product.", "Impossible de creer le composant."],
   ["Unable to add components.", "Impossible d'ajouter les composants."],
   ["Unable to replace components.", "Impossible de remplacer les composants."],
   ["Unable to clear technical sheet.", "Impossible de vider la fiche technique."],
@@ -65,11 +65,11 @@ const patternTranslations = [
   {
     regex: /^componentProductId or componentName required on line (\d+)\.?$/i,
     format: (_, line) =>
-      `Le produit composant ou son nom est requis a la ligne ${line}.`,
+      `Le composant ou son nom est requis a la ligne ${line}.`,
   },
   {
     regex: /^Component product not found on line (\d+)\.?$/i,
-    format: (_, line) => `Produit composant introuvable a la ligne ${line}.`,
+    format: (_, line) => `Composant introuvable a la ligne ${line}.`,
   },
   {
     regex: /^Technical sheet incomplete for article (.+)\.?$/i,
@@ -79,7 +79,7 @@ const patternTranslations = [
   {
     regex: /^Article (.+) contains a non-component product\.?$/i,
     format: (_, articleName) =>
-      `L'article ${articleName} contient un produit qui n'est pas un composant.`,
+      `L'article ${articleName} contient un composant qui n'est pas un composant.`,
   },
   {
     regex: /^Component (.+) is inactive\.?$/i,

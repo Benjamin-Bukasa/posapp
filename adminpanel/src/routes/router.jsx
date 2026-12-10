@@ -265,7 +265,7 @@ const renderProductThumbnail = (row) => {
   return (
     <img
       src={source}
-      alt={row?.name || "Produit"}
+      alt={row?.name || "Composant"}
       className="h-10 w-10 rounded-xl object-cover"
     />
   );
@@ -576,11 +576,11 @@ export const sidebarSections = [
         children: [
           leaf({
             id: "articles-produits",
-            name: "Produits",
+            name: "Composants",
             path: "/configurations/articles/produits",
             link: "articles-produits",
             icon: Package,
-            summary: "Catalogue principal des produits stockes.",
+            summary: "Catalogue principal des composants stockes.",
             sectionLabel: "Configurations",
             parentLabel: "Articles",
             parentPath: "/configurations/articles",
@@ -646,7 +646,7 @@ export const sidebarSections = [
             path: "/configurations/articles/categorie",
             link: "articles-categorie",
             icon: Tags,
-            summary: "Categories libres pour classer les articles et produits.",
+            summary: "Categories libres pour classer les articles et composants.",
             sectionLabel: "Configurations",
             parentLabel: "Articles",
             parentPath: "/configurations/articles",
@@ -1125,7 +1125,7 @@ const inventoryMovementColumns = [
     render: (row) => renderPill(row.movementType),
   }),
   column("Source", (row) => row.sourceType || "--"),
-  column("Produit", "product.name"),
+  column("Composant", "product.name"),
   column("Boutique", (row) => row.storageZone?.store?.name || "--"),
   column("Zone", "storageZone.name"),
   column("Quantite", (row) => row.quantity || "0", { sortBy: "quantity" }),
@@ -1160,7 +1160,7 @@ const deliveryNoteColumns = [
 ];
 
 const inventoryColumns = [
-  column("Produit", "product.name"),
+  column("Composant", "product.name"),
   column("Code", "product.sku"),
   column("Boutique", "store.name"),
   column("Zone", "storageZone.name"),
@@ -1175,7 +1175,7 @@ const inventoryColumns = [
 ];
 
 const inventoryLotColumns = [
-  column("Produit", "product.name"),
+  column("Composant", "product.name"),
   column("Code", "product.sku"),
   column("Boutique", "store.name"),
   column("Zone", "storageZone.name"),
@@ -1215,7 +1215,7 @@ const orderColumns = [
 
 const productColumns = [
   column("Image", "imageUrl", { render: renderProductThumbnail }),
-  column("Produit", "name"),
+  column("Composant", "name"),
   column("SKU", (row) => row.sku || "--", { sortBy: "sku" }),
   column("Code scan", (row) => row.scanCode || "--", { sortBy: "scanCode" }),
   column("Collection", (row) => row.family?.collection?.name || "--"),
@@ -1650,7 +1650,7 @@ export const resourceCatalog = {
       templateFileName: "template-entrees-directes-stock.xlsx",
       modalTitle: "Importer des entrees directes en stock",
       modalDescription:
-        "Telechargez le template des entrees directes, renseignez boutique, zone, produit et quantites, puis importez le fichier XLSX.",
+        "Telechargez le template des entrees directes, renseignez boutique, zone, composant et quantites, puis importez le fichier XLSX.",
       templateButtonLabel: "Template entrees directes",
       importButtonLabel: "Importer les entrees directes",
       importSuccessMessage: "Les entrees directes en stock ont ete importees avec succes.",
@@ -1702,7 +1702,7 @@ export const resourceCatalog = {
       column("Date", (row) => formatDate(row.createdAt)),
     ],
     tableTitle: "Retours fournisseur",
-    tableDescription: "Retours de produits vers les fournisseurs avec workflow de validation.",
+    tableDescription: "Retours de composants vers les fournisseurs avec workflow de validation.",
     emptyMessage: "Aucun retour fournisseur disponible pour le moment.",
   }),
   "/mouvement/historique-mouvements": createResource({
@@ -1794,19 +1794,19 @@ export const resourceCatalog = {
     defaultQuery: { kind: "COMPONENT" },
     columns: productColumns,
     rowActions: productRowActions,
-    tableTitle: "Produits",
-    tableDescription: "Catalogue des produits composants geres en stock.",
-    emptyMessage: "Aucun produit composant disponible.",
+    tableTitle: "Composants",
+    tableDescription: "Les composants sont gérés en stock et utilisés dans la composition des articles vendus.",
+    emptyMessage: "Aucun composant disponible.",
     importConfig: {
       templatePath: "/api/products/template?kind=COMPONENT",
       importPath: "/api/products/import?kind=COMPONENT",
       templateFileName: "template-produits.xlsx",
-      modalTitle: "Importer des produits",
+      modalTitle: "Importer des composants",
       modalDescription:
-        "Telechargez le template, completez vos produits composants, puis deposez le fichier XLSX ici.",
-      templateButtonLabel: "Template produits",
-      importButtonLabel: "Importer les produits",
-      importSuccessMessage: "Les produits ont ete importes avec succes.",
+        "Telechargez le template, completez vos composants, puis deposez le fichier XLSX ici.",
+      templateButtonLabel: "Template composants",
+      importButtonLabel: "Importer les composants",
+      importSuccessMessage: "Les composants ont ete importes avec succes.",
     },
   }),
   "/configurations/articles/articles": createResource({
@@ -1912,7 +1912,7 @@ export const resourceCatalog = {
     defaultQuery: { kind: "ARTICLE", includeComponents: true, isActive: true },
     columns: technicalColumns,
     tableTitle: "Fiches techniques",
-    tableDescription: "Composition des articles de vente a partir des produits composants.",
+    tableDescription: "Composition des articles de vente a partir des composants.",
     emptyMessage: "Aucune fiche technique disponible.",
     importConfig: {
       templatePath: "/api/products/technical-sheets/template",
@@ -1985,7 +1985,7 @@ export const resourceCatalog = {
       column("Statut", "status", { render: (row) => renderPill(row.status), sortBy: "isActive" }),
     ],
     tableTitle: "TVA",
-    tableDescription: "Taux TVA disponibles pour les articles et produits.",
+    tableDescription: "Taux TVA disponibles pour les articles et composants.",
     emptyMessage: "Aucune TVA configuree.",
   }),
   "/configurations/parametres/devise": createResource({
@@ -2142,14 +2142,14 @@ const zoneLabel = (item) =>
 const productLineFields = (extraFields = [], options = {}) => [
   {
     name: "productId",
-    label: "Produit",
+    label: "Composant",
     type: "search-select",
     required: true,
     optionsEndpoint: "/api/products",
     ...(options.query ? { query: options.query } : {}),
     optionValue: "id",
     optionLabel: productLabel,
-    placeholder: "Rechercher un produit...",
+    placeholder: "Rechercher un composant...",
   },
   {
     name: "unitId",
@@ -2175,14 +2175,14 @@ const productLineFields = (extraFields = [], options = {}) => [
 const inventoryLineFields = (options = {}) => [
   {
     name: "productId",
-    label: "Produit",
+    label: "Composant",
     type: "search-select",
     required: true,
     optionsEndpoint: "/api/products",
     ...(options.query ? { query: options.query } : {}),
     optionValue: "id",
     optionLabel: productLabel,
-    placeholder: "Rechercher un produit...",
+    placeholder: "Rechercher un composant...",
   },
   {
     name: "quantity",
@@ -2239,7 +2239,7 @@ const buildInventoryAdjustmentRequests = (values, mode) =>
 
 const purchaseRequestForm = {
   title: "Nouvelle demande d'achat",
-  description: "Prepare une demande d'achat avec plusieurs lignes produits.",
+  description: "Prepare une demande d'achat avec plusieurs lignes composants.",
   endpoint: "/api/purchase-requests",
   submitLabel: "Creer la demande",
   successMessage: "Demande d'achat creee.",
@@ -2355,8 +2355,8 @@ const supplyRequestForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits demandes",
-      addLabel: "Ajouter un produit",
+      label: "Composants demandes",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: productLineFields([
         {
@@ -2448,8 +2448,8 @@ const purchaseOrderForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits commandes",
-      addLabel: "Ajouter un produit",
+      label: "Composants commandes",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: componentProductLineFields([
         {
@@ -2544,8 +2544,8 @@ const stockEntryForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits recus",
-      addLabel: "Ajouter un produit",
+      label: "Composants recus",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: componentProductLineFields([
         {
@@ -3043,7 +3043,7 @@ const stockOutputForm = {
 
 const stockReturnForm = {
   title: "Nouveau retour de stock",
-  description: "Reintegre des produits dans une zone de stockage.",
+  description: "Reintegre des composants dans une zone de stockage.",
   submitLabel: "Enregistrer le retour",
   successMessage: "Retour de stock enregistre.",
   fields: [
@@ -3067,8 +3067,8 @@ const stockReturnForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits retournes",
-      addLabel: "Ajouter un produit",
+      label: "Composants retournes",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: inventoryLineFields(),
     },
@@ -3139,8 +3139,8 @@ const transferForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits a transferer",
-      addLabel: "Ajouter un produit",
+      label: "Composants a transferer",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: componentProductLineFields(),
     },
@@ -3161,7 +3161,7 @@ const transferForm = {
 
 const supplierReturnForm = {
   title: "Nouveau retour fournisseur",
-  description: "Retourne des produits du stock vers un fournisseur avec validation.",
+  description: "Retourne des composants du stock vers un fournisseur avec validation.",
   submitLabel: "Creer le retour",
   successMessage: "Retour fournisseur cree.",
   fields: [
@@ -3199,8 +3199,8 @@ const supplierReturnForm = {
   repeaters: [
     {
       name: "items",
-      label: "Produits retournes",
-      addLabel: "Ajouter un produit",
+      label: "Composants retournes",
+      addLabel: "Ajouter un composant",
       minRows: 1,
       fields: productLineFields([
         {
@@ -3309,15 +3309,15 @@ const stockAdjustmentForm = {
 };
 
 const productForm = {
-  title: "Nouveau produit",
-  description: "Ajoute un produit au catalogue principal.",
+  title: "Nouveau composant",
+  description: "Ajoute un composant au catalogue principal.",
   endpoint: "/api/products",
-  submitLabel: "Creer le produit",
-  successMessage: "Produit cree.",
+  submitLabel: "Creer le composant",
+  successMessage: "Composant cree.",
   fields: [
     {
       name: "name",
-      label: "Nom du produit",
+      label: "Nom du composant",
       type: "text",
       required: true,
       placeholder: "Ex. Paracetamol 500mg",
@@ -3348,7 +3348,7 @@ const productForm = {
       label: "Image",
       type: "image-upload",
       uploadEndpoint: "/api/products/upload-image",
-      helper: "Ajoutez l'image de l'article ou du produit.",
+      helper: "Ajoutez une image.",
     },
     {
       name: "unitPrice",
@@ -3498,6 +3498,7 @@ const buildProductRequest = (values, kind) => ({
 
 const articleProductForm = {
   ...productForm,
+  fields: productForm.fields.map(field => field.name === "name" ? {...field,label:"Nom de l’article"} : field),
   title: "Nouvel article",
   description: "Ajoute un article de vente propose au client.",
   submitLabel: "Creer l'article",
@@ -3507,10 +3508,10 @@ const articleProductForm = {
 
 const componentProductForm = {
   ...productForm,
-  title: "Nouveau produit composant",
-  description: "Ajoute un produit composant utilise dans les fiches techniques.",
-  submitLabel: "Creer le produit",
-  successMessage: "Produit composant cree.",
+  title: "Nouveau composant",
+  description: "Ajoute un composant utilise dans les fiches techniques.",
+  submitLabel: "Creer le composant",
+  successMessage: "Composant cree.",
   buildRequest: (values) => buildProductRequest(values, "COMPONENT"),
 };
 
@@ -3532,14 +3533,14 @@ const technicalSheetFields = [
 const technicalSheetLineFields = [
   {
     name: "componentProductId",
-    label: "Produit composant",
+    label: "Composant",
     type: "search-select",
     required: true,
     optionsEndpoint: "/api/products",
     optionValue: "id",
     optionLabel: productLabel,
     query: { kind: "COMPONENT" },
-    placeholder: "Rechercher un produit composant...",
+    placeholder: "Rechercher un composant...",
   },
   {
     name: "dosageUnitId",
@@ -3563,14 +3564,14 @@ const technicalSheetLineFields = [
 
 const technicalSheetForm = {
   title: "Nouvelle fiche technique",
-  description: "Associe plusieurs produits composants a un article de vente.",
+  description: "Associe plusieurs composants a un article de vente.",
   submitLabel: "Enregistrer la fiche",
   successMessage: "Fiche technique enregistree.",
   fields: technicalSheetFields,
   repeaters: [
     {
       name: "components",
-      label: "Produits composants",
+      label: "Composants",
       addLabel: "Ajouter un composant",
       minRows: 1,
       fields: technicalSheetLineFields,
@@ -3979,7 +3980,7 @@ const userForm = {
 
 const tvaForm = {
   title: "Nouvelle TVA",
-  description: "Ajoute un taux TVA utilisable dans le catalogue produits.",
+  description: "Ajoute un taux TVA utilisable dans le catalogue composants.",
   endpoint: "/api/tax-rates",
   submitLabel: "Creer la TVA",
   successMessage: "TVA enregistree.",
@@ -4464,7 +4465,7 @@ const productHardDeleteConfig = {
   hardDeleteLabel: "Supprimer definitivement",
   hardDeleteConfirmTitle: "Confirmer la suppression definitive",
   hardDeleteConfirmDescription: (row) =>
-    `Voulez-vous vraiment supprimer definitivement ${row?.name || row?.sku || row?.id || "cet element"} ? Cette action est irreversible et echouera si le produit est deja reference.`,
+    `Voulez-vous vraiment supprimer definitivement ${row?.name || row?.sku || row?.id || "cet element"} ? Cette action est irreversible et echouera si le composant est deja reference.`,
 };
 const productFormValues = (row) => ({
   name: row.name || "",

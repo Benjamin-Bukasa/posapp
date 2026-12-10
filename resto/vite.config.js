@@ -11,6 +11,7 @@ const offlineShell = () => ({
     if (!assets.includes("index.html")) assets.push("index.html");
     assets.push(
       "resto-mark.svg",
+      "manifest.webmanifest",
       "apple-touch-icon.png",
       "pwa-192.png",
       "pwa-512.png",

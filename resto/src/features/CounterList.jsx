@@ -41,11 +41,12 @@ import RestaurantClosureControl from "../components/ui/restaurantClosureControl"
 import RestaurantThemeControl from "../components/ui/restaurantThemeControl";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import useToastStore from "../stores/toastStore";
-import useRestaurantStore, { newTicket, openTableTicket, closeCanceledTicket } from "../stores/restaurantStore";
+import useRestaurantStore, { newTicket, openTableTicket, closeCanceledTicket, clearClosedTable, hideTicketTabs, revealTicketTab } from "../stores/restaurantStore";
 import {
   SALES_CATEGORY,
   matchesSalesCategory,
 } from "../utils/salesCategory.js";
+import { ticketSignature } from "../utils/restaurantService";
 import { changeQuantity, filterMenu, serviceGroup } from "../utils/restaurant";
 import { convertToPrimaryAmount, formatPrimaryAmount } from "../utils/currency";
 import { hasAnyPermission } from "../utils/permissions";
@@ -118,6 +119,7 @@ export default function CounterList() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [ticketName, setTicketName] = useState("");
   const [clearOpen, setClearOpen] = useState(false);
+  const [closeAllOpen,setCloseAllOpen]=useState(false);
   const { products, loading, refresh } = useProductsData({
     storageZoneId: cashSession?.storageZoneId || "__cash_session_required__",
   });
@@ -126,6 +128,7 @@ export default function CounterList() {
     (item) => item.id === workspace.activeId,
   );
   const items = ticket?.items || [];
+  const visibleTickets=(workspace?.tickets||[]).filter(item=>!workspace?.hiddenTicketIds?.includes(item.id));
   const category = {
     id: SALES_CATEGORY.id || products[0]?.categoryId || "__category_required__",
     name:
@@ -191,6 +194,19 @@ export default function CounterList() {
         item.id === id ? change(item) : item,
       ),
     }));
+
+  const closeRestaurantTable = async (table) => {
+    if (!table?.id) throw new Error("Choisissez une table à fermer.");
+    if (!can("close_table")) throw new Error("Permission de fermeture de table requise.");
+    const local = useRestaurantStore.getState().workspaces[scope];
+    if (local?.tickets.some(item => item.tableId === table.id && item.items.length && (!item.serverId || local.pendingOperations?.some(command => command.ticketId === item.id) || (item.savedSignature && item.savedSignature !== ticketSignature(item))))) throw new Error("Enregistrez et synchronisez les commandes avant de fermer la table.");
+    await apiPost("/api/restaurant-tables/" + table.id + "/close", {});
+    update(scope, state => clearClosedTable(state,table.id));
+    await service.refreshOrders();
+    const rows = await apiGet("/api/restaurant-tables?storeId=" + encodeURIComponent(user.storeId));
+    setTables(rows);update(scope,state=>({...state,cachedTables:rows}));
+    showToast({title:"Table fermée",message:"La table est libérée et le bloc de commande est vide.",variant:"success"});
+  };
 
   useEffect(() => {
     ensure(scope);
@@ -707,9 +723,9 @@ export default function CounterList() {
             </span>
           </span>
           <div className="ticket-tabs">
-            {workspace?.tickets.map((item, index) => (
+            {visibleTickets.map((item, index) => (
+              <div key={item.id} className="ticket-tab-container">
               <button
-                key={item.id}
                 className={`ticket-tab ${ticket?.id === item.id ? "selected" : ""}`}
                 disabled={service.busy || paymentOpen}
                 onClick={() =>
@@ -726,8 +742,11 @@ export default function CounterList() {
                 </span>
                 {item.items.length > 0 && <i />}
               </button>
+              <button type="button" className="ticket-tab-close" title="Fermer cet onglet sans annuler la commande" aria-label={"Fermer le ticket "+item.name} disabled={service.busy||paymentOpen} onClick={()=>update(scope,state=>hideTicketTabs(state,[item.id]))}><X size={13}/></button>
+              </div>
             ))}
           </div>
+          <button type="button" className="quiet-button ticket-close-all" disabled={service.busy||paymentOpen||!visibleTickets.length} onClick={()=>setCloseAllOpen(true)} title="Fermer tous les onglets sans annuler les commandes">Fermer tous</button>
           <button
             className="new-ticket icon-button"
             onClick={addTicket}
@@ -764,6 +783,7 @@ export default function CounterList() {
           editable={editable}
           busy={service.busy || paymentOpen}
           patchTicket={patchTicket}
+          onCloseTable={()=>closeRestaurantTable(tables.find(table=>table.id===ticket?.tableId) || {id:ticket?.tableId})}
           service={service}
         />
           <button
@@ -1186,6 +1206,12 @@ export default function CounterList() {
           />
         </label>
       </Modal>
+      <Modal isOpen={closeAllOpen} title="Fermer tous les tickets affichés ?" description="Les commandes ne seront pas annulées. Les articles, brouillons et paiements sont conservés ; vous pourrez rouvrir les commandes depuis le menu Commande ou leur table." confirmLabel="Fermer tous les tickets" onCancel={()=>setCloseAllOpen(false)} onConfirm={()=>{
+        if(service.busy||paymentOpen)return;
+        update(scope,state=>hideTicketTabs(state,state.tickets.filter(item=>!state.hiddenTicketIds?.includes(item.id)).map(item=>item.id)));
+        setCloseAllOpen(false);
+        showToast({title:"Tickets fermés",message:"Les commandes sont conservées dans le menu Commande.",variant:"success"});
+      }}/>
       <Modal
         isOpen={clearOpen}
         title="Vider ce ticket ?"
@@ -1223,16 +1249,7 @@ export default function CounterList() {
             <RestaurantFloorPlan
               tables={tables}
               canClose={can("close_table")}
-              onClose={async(table)=>{
-                const local = useRestaurantStore.getState().workspaces[scope];
-                if (local?.tickets.some(item=>item.tableId===table.id && item.items.length && (!item.serverId || local.pendingOperations?.some(command=>command.ticketId===item.id)))) throw new Error("Enregistrez et synchronisez les commandes locales avant de fermer la table.");
-                await apiPost("/api/restaurant-tables/"+table.id+"/close",{});
-                update(scope,state=>({...state,tickets:state.tickets.filter(item=>item.serverId||item.tableId!==table.id)}));
-                const rows=await apiGet("/api/restaurant-tables?storeId="+encodeURIComponent(user.storeId));
-                setTables(rows);update(scope,state=>({...state,cachedTables:rows}));
-                await service.refreshOrders();
-                showToast({title:"Table fermée",message:"La table "+table.number+" est disponible pour de nouveaux clients.",variant:"success"});
-              }}
+              onClose={closeRestaurantTable}
               tickets={workspace?.tickets || []}
               onOpen={(table, order) => {
                 update(scope, state => openTableTicket(state, table, order?.id, can("create") && can("tables")));
@@ -1245,7 +1262,7 @@ export default function CounterList() {
                 <button
                   key={item.id}
                   onClick={() => {
-                    update(scope, (state) => ({ ...state, activeId: item.id }));
+                    update(scope, state => revealTicketTab(state,item.id));
                     navigate("/counter");
                   }}
                 >

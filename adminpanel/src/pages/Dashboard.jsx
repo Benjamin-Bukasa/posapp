@@ -818,7 +818,7 @@ function Dashboard() {
     () => [
       {
         key: "productName",
-        header: "Produit",
+        header: "Composant",
         accessor: "productName",
         render: (row) => (
           <div>
@@ -890,7 +890,7 @@ function Dashboard() {
             </h2>
             <p className="mt-2 text-sm text-text-secondary">
               Vue des 3 derniers mois sur les entrees, les sorties, la repartition
-              des produits par boutique et la variation du cout des marchandises
+              des composants par boutique et la variation du cout des marchandises
               vendues.
             </p>
           </div>
@@ -1052,7 +1052,7 @@ function Dashboard() {
                 Repartition par boutique
               </h3>
               <p className="mt-1 text-sm text-text-secondary">
-                Nombre de produits presents en stock par boutique.
+                Nombre de composants presents en stock par boutique.
               </p>
             </div>
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-secondary/10 text-secondary">
@@ -1067,7 +1067,7 @@ function Dashboard() {
               <>
                 <DonutChart
                   data={storeChartData}
-                  centerLabel="Produits"
+                  centerLabel="Composants"
                   centerValue={formatNumber(storeDistributionTotal)}
                 />
                 <div className="w-full space-y-3">

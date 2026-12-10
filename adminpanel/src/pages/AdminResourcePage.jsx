@@ -1688,7 +1688,7 @@ const AdminResourcePage = () => {
       >
         <dl className="grid grid-cols-2 gap-3 text-sm">
           {[
-            ["Produit", selectedLot?.product?.name],
+            ["Composant", selectedLot?.product?.name],
             ["Code", selectedLot?.product?.sku],
             ["Lot", selectedLot?.batchNumber || "Sans lot"],
             ["Boutique", selectedLot?.store?.name],

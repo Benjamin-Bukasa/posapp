@@ -703,14 +703,14 @@ const AdminInventoryCountPage = () => {
                   Lignes d'inventaire
                 </h2>
                 <p className="mt-1 text-sm text-text-secondary">
-                  Quantite systeme, quantite physique et ecart par produit et par lot.
+                  Quantite systeme, quantite physique et ecart par composant et par lot.
                 </p>
               </div>
               <input
                 type="text"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Rechercher un produit ou un lot..."
+                placeholder="Rechercher un composant ou un lot..."
                 className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none transition focus:border-secondary lg:max-w-xs"
               />
             </div>
@@ -740,7 +740,7 @@ const AdminInventoryCountPage = () => {
                 <thead className="bg-header dark:bg-secondary">
                   <tr>
                     <th className="border-b border-border px-4 py-3 text-left font-medium text-text-primary">
-                      Produit
+                      Composant
                     </th>
                     <th className="border-b border-border px-4 py-3 text-left font-medium text-text-primary">
                       Qte systeme

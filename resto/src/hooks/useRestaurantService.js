@@ -54,7 +54,7 @@ export default function useRestaurantService({
               !ticket.serverId &&
               !orders.some((order) => order.id === ticket.id),
           );
-          const live = orders.filter(order => !(order.status === "CANCELED" && state.closedTicketIds?.includes(order.id))).map((order) => {
+          const live = orders.filter(order => !(["CANCELED","PAID"].includes(order.status) && state.closedTicketIds?.includes(order.id))).map((order) => {
             const local = state.tickets.find(
               (ticket) => ticket.serverId === order.id,
             );
