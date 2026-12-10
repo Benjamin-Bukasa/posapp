@@ -12,6 +12,10 @@ const offlineShell = () => ({
     assets.push(
       "resto-mark.svg",
       "manifest.webmanifest",
+      "app-icon.svg",
+      "app-icon-180.png",
+      "app-icon-192.png",
+      "app-icon-512.png",
       "apple-touch-icon.png",
       "pwa-192.png",
       "pwa-512.png",
