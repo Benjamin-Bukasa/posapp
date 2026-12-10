@@ -1,3 +1,4 @@
+import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
@@ -355,7 +356,7 @@ function Reports() {
         const query = buildQuery(storeId ? { storeId } : {});
         const suffix = query ? `?${query}` : "";
         const [ordersData, stockData] = await Promise.all([
-          apiGet(`/api/orders${suffix}`),
+          apiGet("/api/orders?" + buildQuery({...salesCategoryQuery(),...(storeId ? {storeId} : {})})),
           apiGet(`/api/stock-entries${suffix}`),
         ]);
         if (!isMounted) return;

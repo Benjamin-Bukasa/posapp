@@ -1,3 +1,4 @@
+import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
@@ -24,7 +25,7 @@ import SaleHistoryModal from "../components/ui/saleHistoryModal";
 import useToastStore from "../stores/toastStore";
 import useCurrencyStore from "../stores/currencyStore";
 import useAuthStore from "../stores/authStore";
-import { apiDelete, apiGet, apiPatch } from "../services/apiClient";
+import { apiDelete, apiGet, apiPatch, buildQuery } from "../services/apiClient";
 import {
   formatAmount,
   formatDisplayAmount,
@@ -139,7 +140,7 @@ function Sales() {
       setLoading(true);
       try {
         const [ordersData, cashSessionsData] = await Promise.all([
-          apiGet("/api/orders"),
+          apiGet("/api/orders?" + buildQuery(salesCategoryQuery())),
           apiGet("/api/cash-sessions?paginate=false&status=OPEN"),
         ]);
 
@@ -464,7 +465,7 @@ function Sales() {
   );
 
   const reloadOrders = async () => {
-    const data = await apiGet("/api/orders");
+    const data = await apiGet("/api/orders?" + buildQuery(salesCategoryQuery()));
     const list = Array.isArray(data?.data) ? data.data : data;
     setOrders(Array.isArray(list) ? list : []);
   };
@@ -559,7 +560,7 @@ function Sales() {
 
       <DataTable
         title="Historique des ventes"
-        description="Toutes les transactions en caisse"
+        description="Ventes des articles de la catégorie Restaurant"
         columns={columns}
         data={pagedSales}
         emptyMessage={
