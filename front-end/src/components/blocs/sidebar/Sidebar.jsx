@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import InstallAppControl from "../../ui/installAppControl";
 import Logo from "./Logo";
 import useUiStore from "../../../stores/uiStore";
 import ListItemClient from "./ListItemClient";
@@ -52,6 +53,7 @@ const Sidebar = () => {
             </div>
           </div>
           <div className="w-full px-2 py-6">
+            <InstallAppControl/>
             <ListItemSettings/>
           </div>
         </div>

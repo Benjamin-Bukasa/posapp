@@ -243,3 +243,9 @@ Dans **resto → Table et ticket**, le bouton **Fermer la table** apparaît lors
 La fermeture conserve les commandes, paiements et annulations et ajoute une trace de l’utilisateur et de la date dans l’audit. Les éventuelles préparations déjà réglées restent suivies en cuisine. Permission à attribuer dans l’admin : `restaurant.close_table`.
 
 Avant de déployer cette fonctionnalité, appliquer la migration `20261202120000_restaurant_table_closure` avec `npx.cmd prisma migrate deploy` depuis `server`, puis redéployer le serveur et `resto`. Les champs de fermeture sont nouveaux ; ne pas déployer le code serveur avec une ancienne base non migrée.
+
+### Installer la caisse restaurant (PWA)
+
+Après déploiement HTTPS, ouvrir `resto` puis cliquer **Installer l’application** dans la sidebar. Chrome et Edge proposent leur fenêtre d’installation lorsque le navigateur juge le site installable. Sinon, le bouton affiche les instructions du navigateur. Sur iPhone/iPad : Safari → Partager → Sur l’écran d’accueil → Ajouter.
+
+Le manifeste utilise le nom **POSapp Resto**, les icônes 192/512 pixels et le mode autonome. Le cache hors connexion existant est conservé ; les requêtes API et paiements ne sont pas mis en cache. Le service worker est enregistré uniquement dans le build de production. Pour vérifier localement, lancer `npm.cmd run build` puis `npm.cmd run preview` et utiliser localhost. `npm.cmd run dev` ne suffit pas pour tester le service worker.

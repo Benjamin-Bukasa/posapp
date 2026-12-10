@@ -190,7 +190,7 @@ const approvalColumns = [
 const approvalItemsColumns = [
   {
     key: "product",
-    label: "Produit",
+    label: "Composant",
     render: (row) => row.product?.name || "--",
   },
   {
@@ -213,7 +213,7 @@ const approvalItemsColumns = [
 const purchaseOrderItemsColumns = [
   {
     key: "product",
-    label: "Produit",
+    label: "Composant",
     render: (row) => row.product?.name || "--",
   },
   {
@@ -245,7 +245,7 @@ const purchaseOrderItemsColumns = [
 const stockEntryItemsColumns = [
   {
     key: "product",
-    label: "Produit",
+    label: "Composant",
     render: (row) => row.product?.name || "--",
   },
   {
@@ -894,7 +894,7 @@ const cashSessionMovementColumns = useMemo(
     () => [
       {
         key: "product",
-        label: "Produit",
+        label: "Composant",
         render: (row) => row.product?.name || "--",
       },
       {

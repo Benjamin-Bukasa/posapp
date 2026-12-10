@@ -12,6 +12,7 @@ import {
   Flower2,
   ChevronRight,
 } from "lucide-react";
+import RestaurantInstallControl from "../components/ui/restaurantInstallControl";
 import useAuthStore from "../stores/authStore";
 import { canAccessPath } from "../utils/routePermissions";
 import "../resto.css";
@@ -84,6 +85,7 @@ export default function MainLayout() {
             })}
         </nav>
         <div className="sidebar-bottom">
+          <RestaurantInstallControl />
           <NavLink to="/profile" className="staff-card">
             <span className="staff-avatar">
               {(user?.firstName || user?.email || "U")

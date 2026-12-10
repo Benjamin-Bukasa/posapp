@@ -2318,3 +2318,11 @@ body:has(.resto-shell) {
 .restaurant-table-slot { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
 .restaurant-table-slot > .restaurant-table-card { flex: 1; width: 100%; }
 .restaurant-table-close { border: 1px solid rgb(var(--secondary)); background: rgb(var(--secondary)); color: white; padding: 7px 10px; border-radius: 8px; font-size: 11px; }
+
+.ticket-tab-container { position: relative; flex-shrink: 0; }
+.ticket-tab-container > .ticket-tab { padding-right: 29px; }
+.ticket-tab-close { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; color: rgb(var(--secondary)); background: transparent; }
+.ticket-tab-close:hover { background: rgb(var(--accent) / .5); }
+.ticket-close-all { flex-shrink: 0; padding: 7px 9px; font-size: 10px !important; white-space: nowrap; }
+
+.resto-install-button { width: 100%; border: 1px solid rgb(var(--secondary) / .2); background: rgb(var(--accent) / .2); text-align: left; }

@@ -113,14 +113,14 @@ const ImageUploadField = ({
           <div className="flex items-center gap-4">
             <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-border bg-surface">
               {value ? (
-                <img src={value} alt="Apercu produit" className="h-full w-full object-cover" />
+                <img src={value} alt="Apercu composant" className="h-full w-full object-cover" />
               ) : (
                 <ImagePlus size={24} className="text-text-secondary" />
               )}
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-text-primary">
-                {uploading ? "Telechargement en cours..." : "Image produit/article"}
+                {uploading ? "Telechargement en cours..." : "Image composant/article"}
               </p>
               <p className="text-xs text-text-secondary">{helper}</p>
               <p className="text-[11px] text-text-secondary">

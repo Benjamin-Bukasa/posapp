@@ -10,10 +10,13 @@ export default function RestaurantCashierControls({
   tickets,
   user,
   editable,
-  busy,
+  busy: serviceBusy,
+  onCloseTable,
   patchTicket,
   service,
 }) {
+  const [closing,setClosing]=useState(false);
+  const busy=serviceBusy||closing;
   const [menuOpen, setMenuOpen] = useState(false);
   const [action, setAction] = useState(null),
     [reason, setReason] = useState(""),
@@ -40,8 +43,12 @@ export default function RestaurantCashierControls({
   );
   const submit = async () => {
     setError("");
+    setClosing(true);
     try {
-      if (action === "void") {
+      if (action === "close_table") {
+        await onCloseTable();
+        setMenuOpen(false);
+      } else if (action === "void") {
         if (!reason.trim()) throw new Error("Indiquez un motif.");
         await service.voidBill(reason);
       } else {
@@ -76,7 +83,7 @@ export default function RestaurantCashierControls({
       setAction(null);
     } catch (err) {
       setError(err.message);
-    }
+    } finally {setClosing(false);}
   };
   return (
     <>
@@ -190,6 +197,7 @@ export default function RestaurantCashierControls({
         </div>
       )}
       <div className="restaurant-command-buttons">
+        {ticket?.tableId && can("close_table") && <button type="button" disabled={busy} onClick={()=>open("close_table")}>Fermer la table</button>}
         {can("void_bill") &&
           ticket?.billState === "ISSUED" &&
           ticket.status === "UNPAID" && (
@@ -223,7 +231,7 @@ export default function RestaurantCashierControls({
       <Modal
         isOpen={Boolean(action)}
         title={
-          action === "void"
+          action === "close_table" ? "Fermer la table" : action === "void"
             ? "Annuler l’addition"
             : action === "transfer"
               ? "Transférer des articles"
@@ -237,7 +245,7 @@ export default function RestaurantCashierControls({
           if (!busy) setAction(null);
         }}
       >
-        {action === "void" ? (
+        {action === "close_table" ? <p>La table sera libérée et le bloc de commande sera vidé. Toutes les notes doivent être réglées ou annulées. L’historique reste conservé.</p> : action === "void" ? (
           <label className="resto-field">
             Motif
             <input
@@ -306,6 +314,7 @@ export default function RestaurantCashierControls({
                 ))}
               </section>
             ))}
+            {action === "split" && ticket?.tableId && can("close_table") && <div className="mt-4">{ticket?.tableId && can("close_table") && <button type="button" disabled={busy} onClick={()=>open("close_table")}>Fermer la table</button>}</div>}
             {action === "split" && targets.length < 12 && (
               <button
                 className="quiet-button"

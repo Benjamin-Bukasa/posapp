@@ -18,7 +18,7 @@ export default function LotExpiryEditor({lots, token, onClose, onSaved}) {
     finally{setBusy(false);}
   }}>
     <div className="space-y-4">
-      <ul className="max-h-36 overflow-y-auto text-sm">{lots.map(lot=><li key={lot.id}>{lot.product?.name || "Produit"} · {lot.batchNumber || "Sans lot"} · {lot.store?.name || "Boutique"} · {lot.storageZone?.name || "Zone"}</li>)}</ul>
+      <ul className="max-h-36 overflow-y-auto text-sm">{lots.map(lot=><li key={lot.id}>{lot.product?.name || "Composant"} · {lot.batchNumber || "Sans lot"} · {lot.store?.name || "Boutique"} · {lot.storageZone?.name || "Zone"}</li>)}</ul>
       <label className="block text-sm">Nouvelle date d’expiration<input type="date" value={expiryDate} disabled={busy} onChange={e=>setExpiryDate(e.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-background p-2" /></label>
       <label className="block text-sm">Motif de correction<textarea value={reason} disabled={busy} maxLength={1000} onChange={e=>setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-background p-2" /></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

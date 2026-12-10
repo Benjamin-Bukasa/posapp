@@ -69,3 +69,45 @@ test("closing a canceled takeaway ticket removes it from the cashier and remembe
   assert.equal(state.tickets[0].items.length,1);
   assert.equal(closeCanceledTicket({...state,tickets:[{...canceled,status:"UNPAID"}]},canceled.id).tickets[0].status,"UNPAID");
 });
+
+test("closing a table clears its command panel and preserves unrelated tickets", async () => {
+  const {clearClosedTable}=await import("./restaurantStore.js");
+  const state={activeId:"paid",tickets:[
+    {id:"paid",serverId:"paid",tableId:"one",status:"PAID",items:[{id:"dish"}],pendingPrints:1},
+    {id:"cancel",serverId:"cancel",tableId:"one",status:"CANCELED",items:[{id:"drink"}]},
+    {id:"other",serverId:"other",tableId:"two",status:"UNPAID",items:[{id:"meal"}]},
+  ]};
+  const result=clearClosedTable(state,"one");
+  const active=result.tickets.find(ticket=>ticket.id===result.activeId);
+  assert.equal(active.items.length,0);assert.equal(active.tableId,null);
+  assert.deepEqual(result.closedTicketIds,["paid","cancel"]);
+  assert.equal(result.tickets.some(ticket=>ticket.id==="other"),true);
+  assert.equal(result.tickets.some(ticket=>ticket.tableId==="one"),false);
+  assert.equal(state.tickets.length,3);
+});
+
+test("close all tabs keeps unpaid commands and drafts available to reopen", async () => {
+  const {hideTicketTabs,revealTicketTab,openTableTicket}=await import("./restaurantStore.js");
+  const state={activeId:"unpaid",tickets:[
+    {id:"unpaid",serverId:"unpaid",tableId:"one",status:"UNPAID",items:[{id:"dish",cartQty:2}]},
+    {id:"draft",tableId:null,items:[{id:"drink",cartQty:1}]},
+    {id:"empty",tableId:null,items:[]},
+  ]};
+  const closed=hideTicketTabs(state,state.tickets.map(ticket=>ticket.id));
+  assert.equal(closed.tickets.find(t=>t.id===closed.activeId).items.length,0);
+  assert.deepEqual(closed.hiddenTicketIds,["unpaid","draft"]);
+  assert.equal(closed.tickets.find(t=>t.id==="unpaid").status,"UNPAID");
+  assert.equal(closed.tickets.find(t=>t.id==="draft").items.length,1);
+  assert.equal(closed.tickets.some(t=>t.id==="empty"),false);
+  const reopened=revealTicketTab(closed,"draft");
+  assert.equal(reopened.activeId,"draft");assert.deepEqual(reopened.hiddenTicketIds,["unpaid"]);
+  const table=openTableTicket(closed,{id:"one",number:1});
+  assert.equal(table.activeId,"unpaid");assert.equal(table.hiddenTicketIds.includes("unpaid"),false);
+});
+test("closing an inactive tab leaves the selected command in place", async () => {
+  const {hideTicketTabs}=await import("./restaurantStore.js");
+  const state={activeId:"a",tickets:[{id:"a",items:[{id:"dish"}]},{id:"b",items:[{id:"drink"}]}]};
+  const result=hideTicketTabs(state,["b"]);
+  assert.equal(result.activeId,"a");assert.deepEqual(result.hiddenTicketIds,["b"]);
+  assert.equal(result.tickets.length,2);
+});
