@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import useAuthStore from "../stores/authStore";
 import { canRestaurant } from "../utils/restaurantPermissions";
 import { apiGet, apiPost } from "../services/apiClient";
-import useRestaurantStore, { newTicket } from "../stores/restaurantStore";
+import useRestaurantStore from "../stores/restaurantStore";
 import { printPendingRestaurantJobs } from "../utils/restaurantPrintQueue";
 import useToastStore from "../stores/toastStore";
 import {
@@ -67,13 +67,12 @@ export default function useRestaurantService({
             return serverTicket(order, productRef.current);
           });
           const tickets = [...drafts, ...live];
-          if (!tickets.length) tickets.push(newTicket());
           return {
             ...state,
             tickets,
             activeId: tickets.some((ticket) => ticket.id === state.activeId)
               ? state.activeId
-              : tickets[0].id,
+              : null,
           };
         });
         setError("");

@@ -7,7 +7,7 @@ globalThis.localStorage = {
   removeItem: (key) => saved.delete(key),
 };
 globalThis.window = { localStorage: globalThis.localStorage };
-const { default: store } = await import("./restaurantStore.js");
+const { default: store, newTicket, emptyWorkspace, migrateWorkspaceState } = await import("./restaurantStore.js");
 test("drafts and selected categories are isolated by tenant and user", () => {
   store.getState().ensure("tenant-a:user-a");
   store.getState().ensure("tenant-b:user-b");
@@ -16,14 +16,15 @@ test("drafts and selected categories are isolated by tenant and user", () => {
     .update("tenant-a:user-a", (workspace) => ({
       ...workspace,
       categoryId: "resto",
-      tickets: workspace.tickets.map((ticket) => ({
+      activeId: "draft-a",
+      tickets: [{...newTicket(),id:"draft-a"}].map((ticket) => ({
         ...ticket,
         items: [{ id: "burger", cartQty: 2 }],
       })),
     }));
   const scopes = store.getState().workspaces;
   assert.equal(scopes["tenant-a:user-a"].tickets[0].items[0].cartQty, 2);
-  assert.equal(scopes["tenant-b:user-b"].tickets[0].items.length, 0);
+  assert.deepEqual(scopes["tenant-b:user-b"].tickets, []);
   assert.equal(scopes["tenant-b:user-b"].categoryId, "");
   assert.notEqual(
     scopes["tenant-a:user-a"].activeId,
@@ -63,9 +64,9 @@ test("closing a canceled takeaway ticket removes it from the cashier and remembe
   const state={activeId:canceled.id,tickets:[canceled]};
   const result=closeCanceledTicket(state,canceled.id);
   assert.deepEqual(result.closedTicketIds,[canceled.id]);
-  assert.equal(result.tickets.length,1);
+  assert.equal(result.tickets.length,0);
   assert.notEqual(result.activeId,canceled.id);
-  assert.equal(result.tickets[0].items.length,0);
+  assert.equal(result.activeId,null);
   assert.equal(state.tickets[0].items.length,1);
   assert.equal(closeCanceledTicket({...state,tickets:[{...canceled,status:"UNPAID"}]},canceled.id).tickets[0].status,"UNPAID");
 });
@@ -78,8 +79,7 @@ test("closing a table clears its command panel and preserves unrelated tickets",
     {id:"other",serverId:"other",tableId:"two",status:"UNPAID",items:[{id:"meal"}]},
   ]};
   const result=clearClosedTable(state,"one");
-  const active=result.tickets.find(ticket=>ticket.id===result.activeId);
-  assert.equal(active.items.length,0);assert.equal(active.tableId,null);
+  assert.equal(result.activeId,null);
   assert.deepEqual(result.closedTicketIds,["paid","cancel"]);
   assert.equal(result.tickets.some(ticket=>ticket.id==="other"),true);
   assert.equal(result.tickets.some(ticket=>ticket.tableId==="one"),false);
@@ -94,7 +94,7 @@ test("close all tabs keeps unpaid commands and drafts available to reopen", asyn
     {id:"empty",tableId:null,items:[]},
   ]};
   const closed=hideTicketTabs(state,state.tickets.map(ticket=>ticket.id));
-  assert.equal(closed.tickets.find(t=>t.id===closed.activeId).items.length,0);
+  assert.equal(closed.activeId,null);
   assert.deepEqual(closed.hiddenTicketIds,["unpaid","draft"]);
   assert.equal(closed.tickets.find(t=>t.id==="unpaid").status,"UNPAID");
   assert.equal(closed.tickets.find(t=>t.id==="draft").items.length,1);
@@ -116,8 +116,19 @@ test("a completed takeaway payment returns to a blank panel without closing othe
   const {finishPaidTicket}=await import("./restaurantStore.js");
   const state={activeId:"paid",tickets:[{id:"paid",serverId:"paid",status:"PAID",tableId:null,items:[{id:"meal"}]},{id:"other",tableId:"table-two",items:[{id:"drink"}]}]};
   const result=finishPaidTicket(state,state.tickets[0],false);
-  assert.equal(result.tickets.find(item=>item.id===result.activeId).items.length,0);
-  assert.equal(result.tickets.find(item=>item.id===result.activeId).tableId,null);
+  assert.equal(result.activeId,null);
   assert.ok(result.hiddenTicketIds.includes("paid"));
   assert.ok(result.tickets.some(item=>item.id==="other"));
+});
+
+test("empty workspace and last tab closure stay empty", async () => {
+ const {hideTicketTabs}=await import("./restaurantStore.js");
+ assert.deepEqual(emptyWorkspace(),{categoryId:"",activeId:null,tickets:[]});
+ const ticket=newTicket();const result=hideTicketTabs({tickets:[ticket],activeId:ticket.id},[ticket.id]);
+ assert.deepEqual(result.tickets,[]);assert.equal(result.activeId,null);
+});
+test("migration preserves pending work and table drafts while removing old placeholders", () => {
+ const blank=newTicket(),pending=newTicket(),table={...newTicket(),tableId:"table"};
+ const result=migrateWorkspaceState({workspaces:{scope:{tickets:[blank,pending,table],activeId:blank.id,pendingOperations:[{ticketId:pending.id}]}}}).workspaces.scope;
+ assert.deepEqual(result.tickets.map(t=>t.id),[pending.id,table.id]);assert.equal(result.activeId,null);
 });

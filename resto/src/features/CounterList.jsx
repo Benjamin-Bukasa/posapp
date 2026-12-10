@@ -320,11 +320,19 @@ export default function CounterList() {
       !editable ||
       service.busy ||
       !cashSession ||
-      !ticket ||
       paymentOpen
     )
       return;
-    if (delta < 0 && ticket.serverId && !can("remove_item")) return;
+    if (delta < 0 && ticket?.serverId && !can("remove_item")) return;
+    if (!ticket) {
+      if (delta <= 0) return;
+      const next = newTicket();
+      if (!can("tables") && can("takeaway")) { next.mode = "À emporter"; next.name = "À emporter"; }
+      next.items = changeQuantity([], {...product, course: product.course || selectedCourse, serviceGroup: product.serviceGroup ?? selectedGroup}, delta);
+      if (!next.items.length) return;
+      update(scope, state => ({...state, activeId: next.id, tickets: [...state.tickets, next]}));
+      return;
+    }
     patchTicket((current) => ({
       ...current,
       items: changeQuantity(
@@ -763,7 +771,7 @@ export default function CounterList() {
           <button
             className="icon-button"
             aria-label="Renommer le ticket"
-            disabled={!editable || service.busy}
+            disabled={!ticket || !editable || service.busy}
             onClick={() => {
               setTicketName(ticket?.name || "");
               setRenameOpen(true);
@@ -776,7 +784,7 @@ export default function CounterList() {
           tables={tables}
           tickets={workspace?.tickets || []}
           user={user}
-          editable={editable}
+          editable={Boolean(ticket) && editable}
           busy={service.busy || paymentOpen}
           patchTicket={patchTicket}
           onCloseTable={()=>closeRestaurantTable(tables.find(table=>table.id===ticket?.tableId) || {id:ticket?.tableId})}
@@ -796,6 +804,7 @@ export default function CounterList() {
               key={mode}
               className={ticket?.mode === mode ? "selected" : ""}
               disabled={
+                !ticket ||
                 !editable ||
                 service.busy ||
                 !can(mode === "Sur place" ? "tables" : "takeaway")
