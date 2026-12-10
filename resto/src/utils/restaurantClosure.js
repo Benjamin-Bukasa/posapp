@@ -1,17 +1,13 @@
 ﻿import { buildClosureEscPosReceipt } from "./closureReceipt.js";
-import { printerTarget } from "./restaurantService.js";
+import { restaurantPrinterTarget } from "./restaurantPrinterTarget";
 import { printBytesViaLocalService } from "./localPrintService.js";
-import useRestaurantPrinterStore from "../stores/restaurantPrinterStore.js";
 export async function printRestaurantClosure({
   report,
   receiptSettings,
   jobId,
   forceReprint = false,
 }) {
-  const target = printerTarget(
-    useRestaurantPrinterStore.getState().settings,
-    "CASH",
-  );
+  const target = await restaurantPrinterTarget("CASH");
   return printBytesViaLocalService({
     bytes: buildClosureEscPosReceipt({
       report,
