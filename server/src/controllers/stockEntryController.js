@@ -49,16 +49,17 @@ const isSeller = isRestrictedSeller;
 const STOCK_ENTRY_TEMPLATE_SHEET = "StockEntries";
 const STOCK_ENTRY_TEMPLATE_INFO_SHEET = "Instructions";
 
+const normalizeImportHeader = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const pickFirstValue = (row, keys = []) => {
   for (const key of keys) {
-    if (!Object.prototype.hasOwnProperty.call(row || {}, key)) continue;
-    const value = row[key];
-    if (value === null || value === undefined) continue;
-    const normalized = String(value).trim();
-    if (normalized) return normalized;
+    const entry = Object.entries(row || {}).find(([header]) => normalizeImportHeader(header) === normalizeImportHeader(key));
+    if (!entry || entry[1] == null) continue;
+    const value = String(entry[1]).trim();
+    if (value) return value;
   }
   return "";
 };
+const parseImportNumber = value => Number(String(value ?? "").replace(/[\s\u00a0\u202f]/g, "").replace(",", "."));
 
 const isReasonableSpreadsheetYear = (date) => {
   const year = date.getUTCFullYear();
@@ -86,6 +87,10 @@ const parseExcelSerialDate = (serialValue) => {
   return new Date(excelEpochUtc + milliseconds);
 };
 
+const parseCalendarDate = (year, month, day) => {
+  const date = new Date(Date.UTC(year,month-1,day));
+  return date.getUTCFullYear()===year && date.getUTCMonth()===month-1 && date.getUTCDate()===day ? buildIsoDate(date) : null;
+};
 const parseOptionalDate = (value) => {
   if (value === null || value === undefined || value === "") return null;
 
@@ -111,7 +116,7 @@ const parseOptionalDate = (value) => {
       const year = Number(normalized.slice(0, 4));
       const month = Number(normalized.slice(4, 6));
       const day = Number(normalized.slice(6, 8));
-      return buildIsoDate(new Date(Date.UTC(year, month - 1, day)));
+      return parseCalendarDate(year,month,day);
     }
 
     return null;
@@ -120,17 +125,17 @@ const parseOptionalDate = (value) => {
   const frenchStyleMatch = normalized.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (frenchStyleMatch) {
     const [, dayRaw, monthRaw, yearRaw] = frenchStyleMatch;
-    return buildIsoDate(
-      new Date(Date.UTC(Number(yearRaw), Number(monthRaw) - 1, Number(dayRaw))),
-    );
+    return parseCalendarDate(Number(yearRaw),Number(monthRaw),Number(dayRaw));
   }
 
+  const iso = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(iso) return parseCalendarDate(Number(iso[1]),Number(iso[2]),Number(iso[3]));
   return buildIsoDate(new Date(normalized));
 };
 
 const parseRequiredPositiveNumber = (value) => {
-  const amount = Number(value);
-  return Number.isFinite(amount) && amount > 0 ? amount : null;
+  const amount = parseImportNumber(value);
+  return Number.isFinite(amount) && Number.isInteger(amount) && amount > 0 ? amount : null;
 };
 
 const resolveStockEntryFlowCodes = (sourceType, operationType = "IN") => {
@@ -711,103 +716,27 @@ const createStockEntry = async (req, res) => {
 const downloadStockEntryTemplate = async (_req, res) =>
   sendWorkbook(res, "template-entrees-directes-stock", [
     {
-      name: STOCK_ENTRY_TEMPLATE_INFO_SHEET,
+      name: STOCK_ENTRY_TEMPLATE_SHEET,
       rows: [
-        {
-          champ: "type entree",
-          obligatoire: "Oui",
-          exemple: "DIRECT",
-          description: "Toujours DIRECT. Les imports depuis ce template ne creent que des entrees directes.",
-        },
-        {
-          champ: "reference",
-          obligatoire: "Oui",
-          exemple: "ENT-2026-001",
-          description: "Les lignes ayant la meme reference, boutique et zone seront regroupees dans une meme entree.",
-        },
-        {
-          champ: "boutique",
-          obligatoire: "Oui",
-          exemple: "Boutique Gombe",
-          description: "Nom exact de la boutique.",
-        },
-        {
-          champ: "zone",
-          obligatoire: "Oui",
-          exemple: "Depot principal",
-          description: "Nom exact de la zone de stockage rattachee a la boutique.",
-        },
-        {
-          champ: "produit / code produit",
-          obligatoire: "Oui",
-          exemple: "Pain sandwich / PROD00001",
-          description: "Renseignez au moins le nom ou le code produit du composant.",
-        },
-        {
-          champ: "unite",
-          obligatoire: "Non",
-          exemple: "Piece",
-          description: "Si vide, l'unite par defaut du produit sera utilisee.",
-        },
-        {
-          champ: "qte",
-          obligatoire: "Oui",
-          exemple: "120",
-          description: "Quantite positive uniquement.",
-        },
-        {
-          champ: "cout unitaire",
-          obligatoire: "Non",
-          exemple: "0.35",
-          description: "Cout unitaire de la ligne.",
-        },
-        {
-          champ: "lot / date fabrication / date expiration",
-          obligatoire: "Non",
-          exemple: "LOT-PAIN-001 / 2026-05-26 / 2026-05-29",
-          description: "Informations de lot si vous souhaitez tracer cette entree.",
-        },
-        {
-          champ: "note",
-          obligatoire: "Non",
-          exemple: "Reception matinale",
-          description: "Note commune aux lignes regroupees sous la meme reference.",
-        },
+        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0001","Composant":"Pain sandwich","Quantité":120,"Unité":"Pièce","Coût unitaire":0.35,"Numéro de lot":"LOT-PAIN-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
+        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0002","Composant":"Saucisse fumée","Quantité":60,"Unité":"Pièce","Coût unitaire":0.6,"Numéro de lot":"LOT-SAUC-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
       ],
     },
     {
-      name: STOCK_ENTRY_TEMPLATE_SHEET,
+      name: STOCK_ENTRY_TEMPLATE_INFO_SHEET,
       rows: [
-        {
-          "type entree": "DIRECT",
-          reference: "ENT-2026-001",
-          boutique: "Boutique Gombe",
-          zone: "Depot principal",
-          produit: "Pain sandwich",
-          "code produit": "PROD00001",
-          unite: "Piece",
-          qte: 120,
-          "cout unitaire": 0.35,
-          lot: "LOT-PAIN-001",
-          "date fabrication": "2026-05-26",
-          "date expiration": "2026-05-29",
-          note: "Reception matinale",
-        },
-        {
-          "type entree": "DIRECT",
-          reference: "ENT-2026-001",
-          boutique: "Boutique Gombe",
-          zone: "Depot principal",
-          produit: "Saucisse fumee",
-          "code produit": "PROD00002",
-          unite: "Piece",
-          qte: 120,
-          "cout unitaire": 0.6,
-          lot: "LOT-SAUC-001",
-          "date fabrication": "2026-05-24",
-          "date expiration": "2026-06-02",
-          note: "Reception matinale",
-        },
+        {champ:"Une ligne par composant",obligatoire:"Oui",description:"Remplacez les exemples dans StockEntries, ajoutez autant de lignes que nécessaire. Le fichier peut contenir plusieurs composants et plusieurs entrées. Ne modifiez pas le nom de cette feuille."},
+        {champ:"Type entrée",obligatoire:"Non",description:"DIRECT uniquement. Vide = DIRECT. L’import ne valide pas automatiquement les mouvements : le circuit habituel de validation reste applicable."},
+        {champ:"Référence",obligatoire:"Conseillé",description:"Même référence + même boutique + même zone = une seule entrée avec plusieurs composants. Référence différente = une autre entrée. Sans référence, chaque ligne crée une entrée distincte."},
+        {champ:"Boutique / Zone de stockage",obligatoire:"Oui",description:"Noms des éléments existants. Répétez ces informations sur chaque ligne. La zone doit appartenir à la boutique."},
+        {champ:"Code composant / Composant",obligatoire:"Au moins un",description:"Composant existant et actif. Utilisez de préférence son code exact. Si le code et le nom sont renseignés, ils doivent désigner le même composant."},
+        {champ:"Quantité",obligatoire:"Oui",description:"Nombre entier strictement positif dans l’unité indiquée."},
+        {champ:"Unité",obligatoire:"Non",description:"Nom ou symbole d’une unité existante. Si vide, l’unité de gestion du composant est utilisée."},
+        {champ:"Coût unitaire",obligatoire:"Non",description:"Montant positif ou nul, dans la devise principale de l’entreprise. Les décimales avec virgule ou point sont acceptées. Vide = 0."},
+        {champ:"Numéro de lot",obligatoire:"Non",description:"Numéro de lot de cette ligne. Un même composant peut avoir plusieurs lignes pour des lots différents."},
+        {champ:"Date de fabrication / Date d’expiration",obligatoire:"Non",description:"Date Excel, AAAA-MM-JJ ou JJ/MM/AAAA. L’expiration ne doit pas précéder la fabrication."},
+        {champ:"Numéro de bon de réception",obligatoire:"Non",description:"Identique pour toutes les lignes d’une entrée. Conservé dans la note de l’entrée directe."},
+        {champ:"Note",obligatoire:"Non",description:"Commentaire commun aux lignes d’une même entrée. Répétez la même note ou laissez vide sur les autres lignes."},
       ],
     },
   ]);
@@ -830,7 +759,9 @@ const importStockEntries = async (req, res) => {
 
   try {
     const rows = readSheetRows(req.file.buffer, STOCK_ENTRY_TEMPLATE_SHEET);
+    if (!rows.length) return res.status(400).json({message:"Aucune ligne à importer. Remplissez la feuille StockEntries du modèle Excel."});
     const groupedEntries = new Map();
+    const invalidGroups = new Set();
     const errors = [];
 
     for (const [index, row] of rows.entries()) {
@@ -847,26 +778,30 @@ const importStockEntries = async (req, res) => {
         pickFirstValue(row, ["reference", "Reference", "document", "Document"]) ||
         `IMPORT-${line}`;
       const storeName = pickFirstValue(row, ["boutique", "Boutique", "store", "Store"]);
-      const zoneName = pickFirstValue(row, ["zone", "Zone", "zone stockage", "Zone stockage"]);
+      const zoneName = pickFirstValue(row, ["zone", "Zone", "zone stockage", "Zone stockage", "Zone de stockage"]);
       const productCode = pickFirstValue(row, [
+        "Code composant",
         "code produit",
         "Code produit",
         "sku",
         "SKU",
       ]);
       const productName = pickFirstValue(row, [
+        "Composant",
         "produit",
         "Produit",
         "product",
         "Product",
       ]);
       const unitName = pickFirstValue(row, ["unite", "Unite", "unit", "Unit"]);
+      const rawGroupKey = [reference, storeName, zoneName].map(value=>String(value).trim().toLowerCase()).join("::");
+      const reject = error => {invalidGroups.add(rawGroupKey);errors.push(error);};
       const quantity = parseRequiredPositiveNumber(
         pickFirstValue(row, ["qte", "Qte", "quantite", "Quantite", "quantity", "Quantity"]),
       );
 
       if (entryType && String(entryType).trim().toUpperCase() !== "DIRECT") {
-        errors.push({
+        reject({
           line,
           identifier: reference,
           message:
@@ -877,11 +812,11 @@ const importStockEntries = async (req, res) => {
 
       if (!storeName || !zoneName || (!productCode && !productName) || quantity === null) {
         if (Object.values(row || {}).some((value) => String(value || "").trim() !== "")) {
-          errors.push({
+          reject({
             line,
             identifier: productCode || productName || reference,
             message:
-              "Boutique, zone, produit et quantite positive sont requis pour chaque ligne.",
+              "Boutique, zone, composant et quantité entière positive sont requis pour chaque ligne.",
           });
         }
         continue;
@@ -896,7 +831,7 @@ const importStockEntries = async (req, res) => {
       });
 
       if (!store) {
-        errors.push({
+        reject({
           line,
           identifier: reference,
           message: `Boutique introuvable: ${storeName}.`,
@@ -905,7 +840,7 @@ const importStockEntries = async (req, res) => {
       }
 
       if (isSeller(req.user) && store.id !== req.user.storeId) {
-        errors.push({
+        reject({
           line,
           identifier: reference,
           message: "Le vendeur ne peut importer que pour sa propre boutique.",
@@ -923,7 +858,7 @@ const importStockEntries = async (req, res) => {
       });
 
       if (!zone) {
-        errors.push({
+        reject({
           line,
           identifier: reference,
           message: `Zone introuvable dans ${store.name}: ${zoneName}.`,
@@ -932,120 +867,40 @@ const importStockEntries = async (req, res) => {
       }
 
       const product = await prisma.product.findFirst({
-        where: {
-          tenantId: req.user.tenantId,
-          kind: "COMPONENT",
-          isActive: true,
-          OR: [
-            ...(productCode
-              ? [{ sku: { equals: productCode, mode: "insensitive" } }]
-              : []),
-            ...(productName
-              ? [{ name: { equals: productName, mode: "insensitive" } }]
-              : []),
-          ],
-        },
-        select: {
-          id: true,
-          name: true,
-          sku: true,
-          saleUnitId: true,
-          stockUnitId: true,
-        },
+        where: {tenantId:req.user.tenantId,kind:"COMPONENT",isActive:true,...(productCode ? {sku:{equals:productCode,mode:"insensitive"}} : {name:{equals:productName,mode:"insensitive"}})},
+        select: {id:true,name:true,sku:true,saleUnitId:true,stockUnitId:true},
       });
-
-      if (!product) {
-        errors.push({
-          line,
-          identifier: productCode || productName,
-          message: "Produit composant introuvable.",
-        });
-        continue;
-      }
-
+      if(!product) {reject({line,identifier:productCode || productName,message:"Composant actif introuvable."});continue;}
+      if(productName && product.name.trim().toLowerCase() !== productName.trim().toLowerCase()) {reject({line,identifier:productCode,message:"Le code et le nom ne correspondent pas au même composant."});continue;}
+      const costValue = pickFirstValue(row,["cout unitaire","unitCost"]);
+      const unitCost = costValue ? parseImportNumber(costValue) : 0;
+      const expiryValue = pickFirstValue(row,["date expiration","Date d’expiration","expiryDate"]);
+      const manufacturedValue = pickFirstValue(row,["date fabrication","Date de fabrication","manufacturedAt"]);
+      const expiryDate = parseOptionalDate(expiryValue), manufacturedAt = parseOptionalDate(manufacturedValue);
+      if(!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 99999999.99) {reject({line,identifier:product.sku,message:"Coût unitaire invalide : indiquez un montant positif ou nul."});continue;}
+      if((expiryValue && !expiryDate) || (manufacturedValue && !manufacturedAt) || (expiryDate && manufacturedAt && new Date(expiryDate) < new Date(manufacturedAt))) {reject({line,identifier:product.sku,message:"Dates de lot invalides : vérifiez les dates et leur ordre."});continue;}
       let unitId = product.saleUnitId || product.stockUnitId || null;
-      if (unitName) {
-        const unit = await prisma.unitOfMeasure.findFirst({
-          where: {
-            tenantId: req.user.tenantId,
-            OR: [
-              { name: { equals: unitName, mode: "insensitive" } },
-              { symbol: { equals: unitName, mode: "insensitive" } },
-            ],
-          },
-          select: { id: true },
-        });
-        if (!unit) {
-          errors.push({
-            line,
-            identifier: product.sku || product.name,
-            message: `Unite introuvable: ${unitName}.`,
-          });
-          continue;
-        }
+      if(unitName) {
+        const unit = await prisma.unitOfMeasure.findFirst({where:{tenantId:req.user.tenantId,OR:[{name:{equals:unitName,mode:"insensitive"}},{symbol:{equals:unitName,mode:"insensitive"}}]},select:{id:true}});
+        if(!unit) {reject({line,identifier:product.sku,message:"Unité introuvable : " + unitName});continue;}
         unitId = unit.id;
       }
-
-      if (!unitId) {
-        errors.push({
-          line,
-          identifier: product.sku || product.name,
-          message:
-            "Aucune unite exploitable n'a ete trouvee pour ce produit.",
-        });
-        continue;
-      }
-
-      const groupKey = `${reference}::${store.id}::${zone.id}`;
-      const currentGroup = groupedEntries.get(groupKey) || {
-        reference,
-        storeId: store.id,
-        storageZoneId: zone.id,
-        note:
-          pickFirstValue(row, ["note", "Note", "commentaire", "Commentaire"]) ||
-          null,
-        rows: [],
-      };
-
-      currentGroup.rows.push({
-        line,
-        productId: product.id,
-        unitId,
-        quantity,
-        unitCost: Number(
-          pickFirstValue(row, [
-            "cout unitaire",
-            "Cout unitaire",
-            "unitCost",
-            "UnitCost",
-          ]) || 0,
-        ),
-        batchNumber:
-          pickFirstValue(row, ["lot", "Lot", "batch", "Batch"]) || null,
-        expiryDate: parseOptionalDate(
-          pickFirstValue(row, [
-            "date expiration",
-            "Date expiration",
-            "expiryDate",
-            "ExpiryDate",
-          ]),
-        ),
-        manufacturedAt: parseOptionalDate(
-          pickFirstValue(row, [
-            "date fabrication",
-            "Date fabrication",
-            "manufacturedAt",
-            "ManufacturedAt",
-          ]),
-        ),
-      });
-
-      groupedEntries.set(groupKey, currentGroup);
+      if(!unitId) {reject({line,identifier:product.sku,message:"Aucune unité de gestion disponible pour ce composant."});continue;}
+      const note = pickFirstValue(row,["note","commentaire"]);
+      const receiptNumber = pickFirstValue(row,["Numéro de bon de réception","bon reception","receiptNumber"]);
+      const groupKey = reference + "::" + store.id + "::" + zone.id;
+      const group = groupedEntries.get(groupKey) || {reference,rawGroupKey,storeId:store.id,storageZoneId:zone.id,note:null,receiptNumber:null,rows:[]};
+      if((note && group.note && note !== group.note) || (receiptNumber && group.receiptNumber && receiptNumber !== group.receiptNumber)) {reject({line,identifier:reference,message:"Des notes ou numéros de bon différents utilisent la même référence. Corrigez les lignes ou utilisez des références distinctes."});continue;}
+      group.note ||= note || null;
+      group.receiptNumber ||= receiptNumber || null;
+      group.rows.push({line,productId:product.id,unitId,quantity,unitCost,batchNumber:pickFirstValue(row,["lot","Numéro de lot","batch"]) || null,expiryDate,manufacturedAt});
+      groupedEntries.set(groupKey,group);
     }
 
     let created = 0;
 
     for (const [, group] of groupedEntries.entries()) {
+      if(invalidGroups.has(group.rawGroupKey)) {for(const row of group.rows) errors.push({line:row.line,identifier:group.reference,message:"Entrée non importée : corrigez les autres lignes de cette référence puis réimportez-la."});continue;}
       try {
         const scopedItems = await ensureComponentItems({
           tenantId: req.user.tenantId,
@@ -1060,41 +915,45 @@ const importStockEntries = async (req, res) => {
           "DIRECT",
           "IN",
         );
-        const entry = await prisma.stockEntry.create({
-          data: {
-            tenantId: req.user.tenantId,
-            sourceType: "DIRECT",
-            sourceId: null,
-            storeId: group.storeId,
-            storageZoneId: group.storageZoneId,
-            note: group.note || `Import Excel ${group.reference}`,
-            createdById: req.user.id,
-            status: "PENDING",
-            items: {
-              create: normalizedItems.map((item) => ({
-                tenantId: req.user.tenantId,
-                productId: item.productId,
-                unitId: item.unitId,
-                quantity: item.quantity,
-                unitCost: item.unitCost,
-              })),
+        const entry = await prisma.$transaction(async (tx) => {
+          const entry = await tx.stockEntry.create({
+            data: {
+              tenantId: req.user.tenantId,
+              sourceType: "DIRECT",
+              sourceId: null,
+              storeId: group.storeId,
+              storageZoneId: group.storageZoneId,
+              note: [group.receiptNumber ? `Bon de réception : ${group.receiptNumber}` : "", group.note || `Import Excel ${group.reference}`].filter(Boolean).join("\n"),
+              createdById: req.user.id,
+              status: "PENDING",
+              items: {
+                create: normalizedItems.map((item) => ({
+                  tenantId: req.user.tenantId,
+                  productId: item.productId,
+                  unitId: item.unitId,
+                  quantity: item.quantity,
+                  unitCost: item.unitCost,
+                })),
+              },
             },
-          },
-          include: { items: true },
-        });
+            include: { items: true },
+          });
 
-        await setCurrencyCodes(
-          prisma,
-          "stockEntryItems",
-          (entry.items || []).map((item) => item.id),
-          currencySettings.primaryCurrencyCode,
-        );
-        await setStockEntryItemLots(
-          prisma,
-          req.user.tenantId,
-          entry.items || [],
-          normalizedItems,
-        );
+          await setCurrencyCodes(
+            tx,
+            "stockEntryItems",
+            (entry.items || []).map((item) => item.id),
+            currencySettings.primaryCurrencyCode,
+          );
+          await setStockEntryItemLots(
+            tx,
+            req.user.tenantId,
+            entry.items || [],
+            normalizedItems,
+          );
+
+          return entry;
+        }, {timeout:30000});
 
         if (approvalConfig.requiresApproval) {
           await prepareDocumentApprovals({

@@ -1,3 +1,4 @@
+const { ensureComponentArticle } = require("../services/componentArticleService");
 const {cashierCategoryWhere}=require("../utils/cashierCategory");
 const fs = require("fs/promises");
 const path = require("path");
@@ -237,9 +238,10 @@ const getFamilyCollectionMap = async (familyIds = []) => {
 const setProductExtendedFields = async (
   productId,
   { purchaseUnitPrice, tvaId, subFamilyId, minLevel, maxLevel, imageUrl },
+  db = prisma,
 ) => {
-  await ensureProductExtendedFields();
-  await prisma.$executeRawUnsafe(`
+  if (db === prisma) await ensureProductExtendedFields();
+  await db.$executeRawUnsafe(`
     UPDATE "products"
     SET
       "purchaseUnitPrice" = ${
@@ -1045,6 +1047,7 @@ const listProducts = async (req, res) => {
     ...(categoryId ? { categoryId } : {}),
     ...(familyId ? { familyId } : {}),
     ...(normalizedKind ? { kind: normalizedKind } : {}),
+    ...(String(req.query.hasTechnicalSheet).toLowerCase() === "true" ? { components: { some: { tenantId: req.user.tenantId } } } : {}),
     ...(activeFilter === undefined ? {} : { isActive: activeFilter }),
     ...createdAtFilter,
     ...searchFilter,
@@ -1326,6 +1329,7 @@ const updateProduct = async (req, res) => {
     kind,
   } = req.body || {};
 
+  if (req.body?.createArticle !== undefined && typeof req.body.createArticle !== "boolean") return res.status(400).json({message:"Option article invalide."});
   const product = await prisma.product.findFirst({
     where: { id, tenantId: req.user.tenantId },
     include: {
@@ -1340,6 +1344,8 @@ const updateProduct = async (req, res) => {
   if (!nextKind) {
     return res.status(400).json({ message: "Invalid product kind." });
   }
+
+  if (req.body?.createArticle && (product.kind !== "COMPONENT" || nextKind !== "COMPONENT")) return res.status(400).json({message:"Seul un composant peut être associé à un nouvel article."});
 
   if (nextKind === "COMPONENT" && product.components.length > 0) {
     return res.status(400).json({
@@ -1401,49 +1407,51 @@ const updateProduct = async (req, res) => {
     }
   }
 
-  const updated = await prisma.product.update({
-    where: { id },
-    data: {
-      kind: nextKind,
-      name,
-      sku,
-      scanCode: normalizedScanCode,
-      description,
-      unitPrice,
-      categoryId,
-      familyId,
-      saleUnitId: resolvedManagementUnitId,
-      stockUnitId: resolvedManagementUnitId,
-      dosageUnitId,
-      isActive,
-    },
-    include: productListInclude({ includeComponents: true }),
-  });
+  const currencySettings = currencyCode === undefined ? null : await loadTenantCurrencySettings(prisma, req.user.tenantId);
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.product.update({
+      where: { id },
+      data: {
+        kind: nextKind,
+        name,
+        sku,
+        scanCode: normalizedScanCode,
+        description,
+        unitPrice,
+        categoryId,
+        familyId,
+        saleUnitId: resolvedManagementUnitId,
+        stockUnitId: resolvedManagementUnitId,
+        dosageUnitId,
+        isActive,
+      },
+      include: productListInclude({ includeComponents: true }),
+    });
 
-  await setProductExtendedFields(updated.id, {
-    purchaseUnitPrice:
-      purchaseUnitPrice === undefined ? undefined : Number(purchaseUnitPrice || 0),
-    tvaId: tvaId === undefined ? undefined : tvaId || null,
-    subFamilyId: subFamilyId === undefined ? undefined : subFamilyId || null,
-    minLevel: minLevel === undefined ? undefined : minLevel === null || minLevel === "" ? null : Number(minLevel),
-    maxLevel: maxLevel === undefined ? undefined : maxLevel === null || maxLevel === "" ? null : Number(maxLevel),
-    imageUrl: imageUrl === undefined ? undefined : imageUrl || null,
-  });
+    await setProductExtendedFields(updated.id, {
+      purchaseUnitPrice:
+        purchaseUnitPrice === undefined ? undefined : Number(purchaseUnitPrice || 0),
+      tvaId: tvaId === undefined ? undefined : tvaId || null,
+      subFamilyId: subFamilyId === undefined ? undefined : subFamilyId || null,
+      minLevel: minLevel === undefined ? undefined : minLevel === null || minLevel === "" ? null : Number(minLevel),
+      maxLevel: maxLevel === undefined ? undefined : maxLevel === null || maxLevel === "" ? null : Number(maxLevel),
+      imageUrl: imageUrl === undefined ? undefined : imageUrl || null,
+    }, tx);
 
-  if (currencyCode !== undefined) {
-    const currencySettings = await loadTenantCurrencySettings(
-      prisma,
-      req.user.tenantId,
-    );
-    await setCurrencyCode(
-      prisma,
-      "products",
-      updated.id,
-      normalizeCurrencyCode(currencyCode, currencySettings.primaryCurrencyCode),
-    );
-  }
+    if (currencyCode !== undefined) {
+      await setCurrencyCode(
+        tx,
+        "products",
+        updated.id,
+        normalizeCurrencyCode(currencyCode, currencySettings.primaryCurrencyCode),
+      );
+    }
 
-  return res.json(await hydrateProductsWithCurrencyCodes(updated));
+    const component = await tx.product.findUnique({where:{id},include:productListInclude({includeComponents:true})});
+    if(req.body?.createArticle) await ensureComponentArticle(tx,req.user,component);
+    return tx.product.findUnique({where:{id},include:productListInclude({includeComponents:true})});
+  }, {timeout:30000});
+  return res.json(await hydrateProductsWithCurrencyCodes(result));
 };
 
 const deleteProduct = async (req, res) => {
