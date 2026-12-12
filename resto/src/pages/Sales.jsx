@@ -1,3 +1,4 @@
+import { canCancelRestaurantSale } from "../utils/restaurantSalePermissions";
 import { salesCategoryQuery } from "../utils/salesCategory.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -114,8 +115,6 @@ function Sales() {
   const isDetailOpen = location.pathname.endsWith("/details");
   const canEditSales = hasAnyPermission(user, ["sales.update"]);
   const canEditStoreSales = hasAnyPermission(user, ["sales.update_store"]);
-  const canCancelSales = hasAnyPermission(user, ["sales.cancel"]);
-  const canCancelStoreSales = hasAnyPermission(user, ["sales.cancel_store"]);
   const canReadSales = hasAnyPermission(user, ["sales.read"]);
 
   useEffect(() => {
@@ -473,11 +472,7 @@ function Sales() {
       (canEditStoreSales &&
         String(row?.raw?.storeId || "") === String(user?.storeId || "")));
 
-  const canCancelRow = (row) =>
-    canCancelSales &&
-    (isOwnSale(row) ||
-      (canCancelStoreSales &&
-        String(row?.raw?.storeId || "") === String(user?.storeId || "")));
+  const canCancelRow = row => canCancelRestaurantSale(user,row.raw);
 
   const handleEditSale = async (payload) => {
     if (!selectedSale?.raw?.id) return;
@@ -515,7 +510,7 @@ function Sales() {
       setDeleteSale(null);
       setDeleteReason("");
       showToast({
-        title: "Addition annulée",
+        title: "Vente supprimée",
         message: "La vente a ete annulee et historisee.",
         variant: "success",
       });
@@ -592,7 +587,7 @@ function Sales() {
                 ? [
                     {
                       id: "delete",
-                      label: "Annuler l’addition",
+                      label: row.raw?.status === "PAID" ? "Supprimer la vente payée" : "Annuler l’addition",
                       icon: Trash2,
                       variant: "danger",
                       disabled: row.raw?.status === "CANCELED",
@@ -770,9 +765,9 @@ function Sales() {
 
       <Modal
         isOpen={Boolean(deleteSale)}
-        title="Annuler cette addition vendue ?"
+        title="Supprimer cette vente payée ?"
         description="L’addition et ses encaissements seront annulés dans le système. Les articles, paiements, votre identité et le motif resteront dans l’historique. Le stock consommé en cuisine n’est pas restitué. Aucun remboursement bancaire ou Mobile Money n’est déclenché automatiquement."
-        confirmLabel={submittingDelete ? "Annulation..." : "Annuler l’addition"}
+        confirmLabel={submittingDelete ? "Suppression..." : "Supprimer la vente"}
         cancelLabel="Annuler"
         onCancel={() => {
           if (submittingDelete) return;

@@ -22,7 +22,7 @@ async function cancelPaidRestaurantSale(user,saleId,reason){
  await ensureCashSessionTables();await ensureOrderAuditTables();
  const result=await prisma.$transaction(async tx=>{
   // Match settlement/closure lock ordering: cash sessions, table, order.
-  const sessions=await tx.$queryRawUnsafe('SELECT DISTINCT link."cashSessionId" AS "id" FROM "cashSessionPayments" link JOIN "payments" p ON p."id"=link."paymentId" WHERE p."orderId"=$1 AND p."tenantId"=$2 ORDER BY link."cashSessionId"',saleId,user.tenantId);
+  const sessions=await tx.$queryRawUnsafe('SELECT DISTINCT link."cashSessionId" AS "id" FROM "cashSessionPayments" link JOIN "payements" p ON p."id"=link."paymentId" WHERE p."orderId"=$1 AND p."tenantId"=$2 ORDER BY link."cashSessionId"',saleId,user.tenantId);
   for(const session of sessions)await tx.$queryRawUnsafe('SELECT "id" FROM "cashSessions" WHERE "id"=$1 AND "tenantId"=$2 FOR UPDATE',session.id,user.tenantId);
   await lockOrderTable(tx,actor,linked.id);
   const order=await core.lockedOrder(tx,actor,linked.id);

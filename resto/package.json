@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/utils/restaurantBrowserPrint.test.js src/utils/restaurant.test.js src/utils/restaurantService.test.js src/stores/restaurantStore.test.js src/utils/salesCategory.test.js src/stores/pwaStore.test.js"
+    "test": "node --test src/utils/restaurantSalePermissions.test.js src/utils/restaurantTableCreation.test.js src/utils/restaurantBrowserPrint.test.js src/utils/restaurant.test.js src/utils/restaurantService.test.js src/stores/restaurantStore.test.js src/utils/salesCategory.test.js src/stores/pwaStore.test.js"
   },
   "dependencies": {
     "axios": "^1.13.6",

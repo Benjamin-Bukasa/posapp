@@ -6,7 +6,7 @@ function setup({canCancel=true,canCancelStore=false,failAudit=false,paid=true}={
  const db={order:{findFirst:async({where})=>{assert.equal(where.tenantId,'tenant');return {...state.sale,payments:state.payments};}},$queryRawUnsafe:async(sql,...args)=>{assert.equal(args[1],'tenant');return [{id:'restaurant'}];},$transaction:async run=>{
   const work=structuredClone(state);
   const tx={work,$queryRawUnsafe:async(sql,...args)=>{
-   if(sql.includes('SELECT DISTINCT'))return [{id:'session'}];
+   if(sql.includes('SELECT DISTINCT')){assert.ok(sql.includes('JOIN "payements" p'));return [{id:'session'}];}
    if(sql.includes('cashSessions')){assert.equal(args[1],'tenant');return [{id:'session'}];}
    if(sql.includes('FROM "orders"')){assert.equal(args[1],'tenant');return [work.sale];}
    throw Error(sql);

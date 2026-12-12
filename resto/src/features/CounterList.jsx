@@ -1,3 +1,4 @@
+import RestaurantCreateTableModal from "../components/ui/restaurantCreateTableModal";
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -117,6 +118,7 @@ export default function CounterList() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [ticketName, setTicketName] = useState("");
   const [clearOpen, setClearOpen] = useState(false);
+  const [createTableOpen,setCreateTableOpen]=useState(false);
   const [closeAllOpen,setCloseAllOpen]=useState(false);
   const { products, loading, refresh } = useProductsData({
     storageZoneId: cashSession?.storageZoneId || "__cash_session_required__",
@@ -1218,6 +1220,12 @@ export default function CounterList() {
         }}
         onCancel={() => setClearOpen(false)}
       />
+      {createTableOpen && <RestaurantCreateTableModal tables={tables} storeId={user?.storeId} onClose={()=>setCreateTableOpen(false)} onCreated={table=>{
+        setTables(current=>[...current.filter(item=>item.id!==table.id),table].sort((a,b)=>a.number-b.number));
+        update(scope,state=>({...state,cachedTables:[...(state.cachedTables||[]).filter(item=>item.id!==table.id),table]}));
+        setCreateTableOpen(false);
+        showToast({title:"Table créée",message:"La table "+table.number+" est disponible dans le plan de salle.",variant:"success"});
+      }}/>}
       {["tables", "orders"].includes(params.get("view")) && (
         <div className="tables-view">
           <div className="tables-view-heading">
@@ -1232,6 +1240,7 @@ export default function CounterList() {
                 Commandes enregistrées sur le serveur après envoi en cuisine.
               </p>
             </div>
+            {params.get("view")==="tables" && can("manage_tables") && <button type="button" className="icon-button" aria-label="Créer une nouvelle table" title="Créer une nouvelle table" disabled={service.busy||paymentOpen} onClick={()=>setCreateTableOpen(true)}><Plus size={20}/></button>}
             <Link
               className="icon-button"
               to="/counter"

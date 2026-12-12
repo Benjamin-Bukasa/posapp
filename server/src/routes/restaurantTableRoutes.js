@@ -26,9 +26,11 @@ router.get(
   ),
   async (req, res) => res.json(await listTables(req.user, req.query)),
 );
-router.post("/", permission("restaurant.manage_tables"), async (req, res) =>
-  res.status(201).json(await saveTable(req.user, null, req.body || {})),
-);
+router.post("/", permission("restaurant.manage_tables"), async (req, res) => {
+  const table=await saveTable(req.user,null,req.body||{});
+  require("../socket").emitToStore(table.storeId,"restaurant:tables-changed",{id:table.id});
+  return res.status(201).json(table);
+});
 router.post("/:id/close", permission("restaurant.close_table"), async(req,res)=>{
   try {
     const result=await require("../services/restaurantTableClosureService").closeTable(prisma,req.user,req.params.id);
