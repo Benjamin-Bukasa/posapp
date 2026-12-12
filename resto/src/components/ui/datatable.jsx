@@ -34,6 +34,8 @@ const DataTable = ({
   searchInput,
   filterItems,
   sortItems,
+  showFilters = true,
+  showSort = true,
   onFilterSelect,
   onSortSelect,
   filterLabel,
@@ -151,16 +153,16 @@ const DataTable = ({
                 />
               </div>
             ) : null}
-            <DropdownFilter
+            {showFilters && <DropdownFilter
               label={filterLabel}
               items={filterItems}
               onApply={onFilterSelect}
-            />
-            <DropdownSort
+            />}
+            {showSort && <DropdownSort
               label={sortLabel}
               items={sortItems}
               onApply={onSortSelect}
-            />
+            />}
             <DropdownAction
               label={
                 <div className="flex items-center gap-2">

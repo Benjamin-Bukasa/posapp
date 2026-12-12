@@ -2368,3 +2368,13 @@ body:has(.resto-shell) {
   }
   .restaurant-pos .product-photo { height: 100px; }
 }
+
+.restaurant-shift-filters { display:grid; grid-template-columns: minmax(220px,2fr) repeat(2,minmax(130px,1fr)); gap:12px; margin:18px 0; align-items:end; }
+.restaurant-shift-filters label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:500; }
+.restaurant-shift-filters input,.restaurant-shift-filters select { min-width:0; width:100%; min-height:38px; padding:8px 10px; border:1px solid rgb(var(--secondary) / .2); border-radius:8px; background:rgb(var(--surface)); color:inherit; }
+.restaurant-shift-filters button,.restaurant-shift-summary button { min-height:38px; padding:8px 12px; border:1px solid rgb(var(--secondary) / .2); border-radius:8px; }
+.restaurant-shift-summary { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.restaurant-shift-summary button { display:flex; align-items:center; gap:6px; }
+.restaurant-shift-report > header > button { display:flex; gap:6px; align-items:center; }
+@media(max-width:700px) { .restaurant-shift-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .restaurant-shift-filters > label:first-child { grid-column:1/-1; } }
+@media(max-width:420px) { .restaurant-shift-filters { grid-template-columns:1fr; } }
