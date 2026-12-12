@@ -1,3 +1,4 @@
+const { ensureComponentArticle } = require("../services/componentArticleService");
 const prisma = require("../config/prisma");
 const {
   loadTenantCurrencySettings,
@@ -41,7 +42,7 @@ const {
 } = require("../utils/expandArticleItems");
 const { sendErrorResponse } = require("../utils/httpErrors");
 const { hasScopedPermission } = require("../utils/documentPermissionScopes");
-const { isRestrictedSeller } = require("../utils/permissionAccess");
+const { isRestrictedSeller, hasPermission } = require("../utils/permissionAccess");
 
 const toNumber = (value) => Number(value || 0);
 const STOCK_ENTRY_DOCUMENT_TYPE = "STOCK_ENTRY";
@@ -718,8 +719,8 @@ const downloadStockEntryTemplate = async (_req, res) =>
     {
       name: STOCK_ENTRY_TEMPLATE_SHEET,
       rows: [
-        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0001","Composant":"Pain sandwich","Quantité":120,"Unité":"Pièce","Coût unitaire":0.35,"Numéro de lot":"LOT-PAIN-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
-        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0002","Composant":"Saucisse fumée","Quantité":60,"Unité":"Pièce","Coût unitaire":0.6,"Numéro de lot":"LOT-SAUC-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
+        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0001","Composant":"Pain sandwich","Faire de ce composant un article":"Yes","Quantité":120,"Unité":"Pièce","Coût unitaire":0.35,"Numéro de lot":"LOT-PAIN-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
+        {"Type entrée":"DIRECT","Référence":"ENT-001","Boutique":"Boutique Gombe","Zone de stockage":"Dépôt principal","Code composant":"PROD0002","Composant":"Saucisse fumée","Faire de ce composant un article":"No","Quantité":60,"Unité":"Pièce","Coût unitaire":0.6,"Numéro de lot":"LOT-SAUC-001","Date de fabrication":"2026-12-01","Date d’expiration":"2027-01-01","Numéro de bon de réception":"BR-001","Note":"Réception de plusieurs composants"},
       ],
     },
     {
@@ -730,6 +731,7 @@ const downloadStockEntryTemplate = async (_req, res) =>
         {champ:"Référence",obligatoire:"Conseillé",description:"Même référence + même boutique + même zone = une seule entrée avec plusieurs composants. Référence différente = une autre entrée. Sans référence, chaque ligne crée une entrée distincte."},
         {champ:"Boutique / Zone de stockage",obligatoire:"Oui",description:"Noms des éléments existants. Répétez ces informations sur chaque ligne. La zone doit appartenir à la boutique."},
         {champ:"Code composant / Composant",obligatoire:"Au moins un",description:"Composant existant et actif. Utilisez de préférence son code exact. Si le code et le nom sont renseignés, ils doivent désigner le même composant."},
+        {champ:"Faire de ce composant un article",obligatoire:"Non",description:"Yes = créer un article de vente composé de 1 unité de ce composant (permission settings.create nécessaire). No ou vide = entrée de stock uniquement. Oui/Non sont aussi acceptés. Le composant et son stock restent conservés ; un article déjà lié n’est pas recréé."},
         {champ:"Quantité",obligatoire:"Oui",description:"Nombre entier strictement positif dans l’unité indiquée."},
         {champ:"Unité",obligatoire:"Non",description:"Nom ou symbole d’une unité existante. Si vide, l’unité de gestion du composant est utilisée."},
         {champ:"Coût unitaire",obligatoire:"Non",description:"Montant positif ou nul, dans la devise principale de l’entreprise. Les décimales avec virgule ou point sont acceptées. Vide = 0."},
@@ -796,6 +798,10 @@ const importStockEntries = async (req, res) => {
       const unitName = pickFirstValue(row, ["unite", "Unite", "unit", "Unit"]);
       const rawGroupKey = [reference, storeName, zoneName].map(value=>String(value).trim().toLowerCase()).join("::");
       const reject = error => {invalidGroups.add(rawGroupKey);errors.push(error);};
+      const articleChoice = pickFirstValue(row,["Faire de ce composant un article","Faire de ce produit un article","Créer un article","createArticle"]).toLowerCase();
+      if(!["","yes","no","oui","non"].includes(articleChoice)) {reject({line,identifier:reference,message:"La colonne Faire de ce composant un article doit contenir Yes ou No."});continue;}
+      const createArticle = ["yes","oui"].includes(articleChoice);
+      if(createArticle && !hasPermission(req.user,"settings.create")) {reject({line,identifier:reference,message:"La permission settings.create est nécessaire pour créer un article depuis ce composant."});continue;}
       const quantity = parseRequiredPositiveNumber(
         pickFirstValue(row, ["qte", "Qte", "quantite", "Quantite", "quantity", "Quantity"]),
       );
@@ -893,7 +899,7 @@ const importStockEntries = async (req, res) => {
       if((note && group.note && note !== group.note) || (receiptNumber && group.receiptNumber && receiptNumber !== group.receiptNumber)) {reject({line,identifier:reference,message:"Des notes ou numéros de bon différents utilisent la même référence. Corrigez les lignes ou utilisez des références distinctes."});continue;}
       group.note ||= note || null;
       group.receiptNumber ||= receiptNumber || null;
-      group.rows.push({line,productId:product.id,unitId,quantity,unitCost,batchNumber:pickFirstValue(row,["lot","Numéro de lot","batch"]) || null,expiryDate,manufacturedAt});
+      group.rows.push({line,productId:product.id,createArticle,unitId,quantity,unitCost,batchNumber:pickFirstValue(row,["lot","Numéro de lot","batch"]) || null,expiryDate,manufacturedAt});
       groupedEntries.set(groupKey,group);
     }
 
@@ -916,6 +922,15 @@ const importStockEntries = async (req, res) => {
           "IN",
         );
         const entry = await prisma.$transaction(async (tx) => {
+          const articleComponentIds = [...new Set(group.rows.filter(row=>row.createArticle).map(row=>row.productId))].sort();
+          // Lock in a consistent order before creating articles, including
+          // concurrent imports of the same component into different stores.
+          for(const productId of articleComponentIds) await tx.$queryRawUnsafe('SELECT "id" FROM "products" WHERE "id"=$1 AND "tenantId"=$2 FOR UPDATE',productId,req.user.tenantId);
+          for(const productId of articleComponentIds) {
+            const component = await tx.product.findFirst({where:{id:productId,tenantId:req.user.tenantId,kind:"COMPONENT",isActive:true}});
+            if(!component) throw new Error("Le composant n’est plus disponible. Actualisez le fichier avant de réimporter.");
+            await ensureComponentArticle(tx,req.user,component);
+          }
           const entry = await tx.stockEntry.create({
             data: {
               tenantId: req.user.tenantId,

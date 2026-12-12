@@ -1650,7 +1650,7 @@ export const resourceCatalog = {
       templateFileName: "template-entrees-directes-stock.xlsx",
       modalTitle: "Importer des entrees directes en stock",
       modalDescription:
-        "Remplissez la feuille StockEntries : une ligne par composant, avec quantité, unité, coût, lot et dates. Répétez la même référence, boutique et zone pour regrouper plusieurs composants dans une seule entrée.",
+        "Remplissez la feuille StockEntries : une ligne par composant, avec quantité, unité, coût, lot, dates et l’option de création d’article (Yes/No). Répétez la même référence, boutique et zone pour regrouper plusieurs composants dans une seule entrée.",
       templateButtonLabel: "Template entrees directes",
       importButtonLabel: "Importer les entrees directes",
       importSuccessMessage: "Les entrees directes en stock ont ete importees avec succes.",
