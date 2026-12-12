@@ -27,3 +27,8 @@ test("first restaurant ticket line defaults to LILI BLOOM and accepts an admin o
  const custom=restaurantSlipHtml({destination:"KITCHEN",payload:{...payload,kind:"ORDER"}},{restaurantStoreName:"Ma boutique"},{storeName:"Lili Bloom GB Boutique"});assert.ok(custom.includes('class="title">Ma boutique</div>'));
  const other=restaurantSlipHtml({destination:"CASH",payload:{...payload,kind:"BILL"}},{},{storeName:"Autre boutique"});assert.ok(other.includes('class="title">Autre boutique</div>'));
 });
+
+test("legacy saved names and tenant names do not leak the old branding into the ticket preview",()=>{
+ const html=restaurantSlipHtml({destination:"CASH",payload:{...payload,kind:"BILL"}},{restaurantStoreName:"LILI BLOOM GB BOUTIQUE",restaurantBusinessName:"Lili Bloom GB Boutique"},{storeName:"Lili Bloom GB Boutique",businessName:"LILI BLOOM GB BOUTIQUE"});
+ assert.ok(html.includes('class="title">LILI BLOOM</div>'));assert.ok(html.includes('class="subtitle">LILI BLOOM</div>'));assert.ok(!html.toUpperCase().includes("GB BOUTIQUE"));
+});

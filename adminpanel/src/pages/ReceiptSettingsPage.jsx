@@ -1,4 +1,5 @@
-import { receiptStoreName } from "../utils/receiptStoreName";
+import { receiptSettingsForm } from "../utils/receiptSettingsForm";
+import { receiptStoreName, receiptBusinessName } from "../utils/receiptStoreName";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Printer, ReceiptText, Save, X } from "lucide-react";
 import { API_URL, requestJson } from "../api/client";
@@ -142,8 +143,8 @@ const buildPrintableReceiptHtml = ({ settings, user }) => {
   const change = Math.max(0, paid - total);
   const paperWidth = settings.paperFormat === "58mm" ? "58mm" : "80mm";
   const logoSource = resolveAssetUrl(settings.logoUrl);
-  const businessName = user?.tenantName || "POSapp";
-  const storeName = receiptStoreName(settings,user?.storeName || "Boutique principale");
+  const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
+  const storeName = receiptStoreName(settings,user?.storeName || businessName);
 
   return `<!doctype html>
   <html lang="fr">
@@ -343,8 +344,8 @@ const ReceiptPreview = ({ settings, user }) => {
   const change = Math.max(0, paid - total);
   const widthClass = settings.paperFormat === "58mm" ? "w-[250px]" : "w-[330px]";
   const logoSource = resolveAssetUrl(settings.logoUrl);
-  const businessName = user?.tenantName || "POSapp";
-  const storeName = receiptStoreName(settings,user?.storeName || "Boutique principale");
+  const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
+  const storeName = receiptStoreName(settings,user?.storeName || businessName);
 
   return (
     <div
@@ -463,6 +464,7 @@ const ReceiptPreview = ({ settings, user }) => {
 const ReceiptSettingsPage = () => {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
+  const fallbackStoreName = user?.storeName || user?.tenantName || "";
   const showToast = useToastStore((state) => state.showToast);
   const [settings, setSettings] = useState(DEFAULT_RECEIPT_SETTINGS);
   const [loading, setLoading] = useState(false);
@@ -483,10 +485,7 @@ const ReceiptSettingsPage = () => {
           token: accessToken,
         });
         if (active) {
-          setSettings({
-            ...DEFAULT_RECEIPT_SETTINGS,
-            ...(payload || {}),
-          });
+          setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS,fallbackStoreName));
         }
       } catch (error) {
         if (active) {
@@ -509,7 +508,7 @@ const ReceiptSettingsPage = () => {
     return () => {
       active = false;
     };
-  }, [accessToken, canRead, showToast]);
+  }, [accessToken, canRead, showToast, fallbackStoreName]);
 
   const groupedToggles = useMemo(
     () => [
@@ -528,7 +527,7 @@ const ReceiptSettingsPage = () => {
   };
 
   const handleSave = async () => {
-    if (!canUpdate) return;
+    if (!canUpdate || saving || loading) return;
     setSaving(true);
     try {
       const payload = await requestJson("/api/receipt-settings/current", {
@@ -536,10 +535,7 @@ const ReceiptSettingsPage = () => {
         token: accessToken,
         body: settings,
       });
-      setSettings({
-        ...DEFAULT_RECEIPT_SETTINGS,
-        ...(payload || {}),
-      });
+      setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS,fallbackStoreName));
       showToast({
         title: "Ticket enregistre",
         message: "Les parametres du ticket de vente ont ete sauvegardes.",
@@ -685,9 +681,12 @@ const ReceiptSettingsPage = () => {
             </div>
 
             <div className="mt-4 grid gap-2">
-              <label className="text-sm font-medium text-text-primary">Première ligne des tickets restaurant</label>
-              <input type="text" maxLength={160} value={settings.restaurantStoreName || ""} onChange={event=>setField("restaurantStoreName",event.target.value)} placeholder="LILI BLOOM" className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none focus:border-secondary"/>
-              <p className="text-xs text-text-secondary">Nom imprimé en tête des factures, additions et bons cuisine du restaurant. Pour Lili Bloom GB Boutique, le nom utilisé par défaut est LILI BLOOM.</p>
+              <label htmlFor="receipt-first-line" className="text-sm font-medium text-text-primary">Première ligne des tickets restaurant</label>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input id="receipt-first-line" type="text" maxLength={160} value={settings.restaurantStoreName || ""} onChange={event=>setField("restaurantStoreName",event.target.value)} disabled={!canUpdate||saving||loading} aria-describedby="receipt-first-line-help" placeholder={receiptStoreName({},fallbackStoreName)||"Nom affiché sur le ticket"} className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none focus:border-secondary"/>
+                <button type="button" onClick={handleSave} disabled={!canUpdate||saving||loading} className="rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">{saving?"Enregistrement…":"Enregistrer les paramètres"}</button>
+              </div>
+              <p id="receipt-first-line-help" className="text-xs text-text-secondary">Ce nom apparaît en gras en première ligne. Modifiez-le ici : l’aperçu se met à jour immédiatement. Enregistrez pour l’appliquer aux tickets imprimés et le retrouver à la prochaine connexion.</p>
             </div>
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className="grid gap-2">

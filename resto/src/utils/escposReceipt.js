@@ -1,4 +1,4 @@
-import { receiptStoreName } from "./receiptStoreName.js";
+import { receiptStoreName, receiptBusinessName } from "./receiptStoreName.js";
 const encoder = new TextEncoder();
 
 import {
@@ -108,7 +108,7 @@ export const buildEscPosReceipt = ({
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
-  businessName = settings.restaurantBusinessName || businessName;
+  businessName = receiptBusinessName(settings,businessName);
   storeName = receiptStoreName(settings,storeName || businessName);
   const bytes = [];
   const payment = order?.payments?.[0] || null;

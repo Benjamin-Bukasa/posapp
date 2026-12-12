@@ -1,4 +1,4 @@
-import { receiptStoreName } from "./receiptStoreName.js";
+import { receiptStoreName, receiptBusinessName } from "./receiptStoreName.js";
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
@@ -144,7 +144,7 @@ export const buildReceiptHtml = ({
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
-  businessName = settings.restaurantBusinessName || businessName;
+  businessName = receiptBusinessName(settings,businessName);
   storeName = receiptStoreName(settings,storeName || businessName);
   const payment = order?.payments?.[0] || null;
   const currencyCode = order?.currencyCode || payment?.currencyCode || "USD";

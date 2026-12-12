@@ -1,4 +1,4 @@
-import { receiptStoreName } from "./receiptStoreName.js";
+import { receiptStoreName, receiptBusinessName } from "./receiptStoreName.js";
 import { normalizeReceiptSettings } from "./receiptSettings.js";
 import { serviceGroup } from "./restaurant.js";
 import { convertToPrimaryAmount, formatPrimaryAmount } from "./currency.js";
@@ -224,7 +224,7 @@ export const buildRestaurantSlip = (job, receiptSettings = {}, context = {}) => 
   const width = settings.paperFormat === "58mm" ? 32 : 48;
   const header = [];
   if (settings.showStoreName) header.push(receiptStoreName(settings,data.storeName || context.storeName || "POSapp"));
-  if (settings.showBusinessName) header.push(settings.restaurantBusinessName || data.businessName || context.businessName || "POSapp");
+  if (settings.showBusinessName) header.push(receiptBusinessName(settings,data.businessName || context.businessName || "POSapp"));
   if (settings.showHeaderText && settings.headerText) header.push(settings.headerText);
   if (settings.showCashier && (data.cashierName || context.cashierName)) header.push("Imprime par: " + (data.cashierName || context.cashierName));
   const wrap = value => ascii(value).split("\n").flatMap(line => {
