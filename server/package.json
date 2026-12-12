@@ -11,6 +11,7 @@
     "fix:product-currency": "node src/scripts/fixTenantProductCurrency.js",
     "fix:sales-currency": "node src/scripts/fixTenantSalesCurrency.js",
     "test": "echo \"Error: no test specified\" && exit 1",
+    "test:restaurant-ticket-name": "node --test restaurant-ticket-name.test.cjs",
     "test:restaurant-shift-table": "node --test restaurant-shift-table.test.cjs",
     "test:restaurant-paid-cancellation": "node --test restaurant-paid-cancellation.test.cjs restaurant-cancellation-history.test.cjs",
     "test:restaurant-cancellation": "node --test restaurant-cancel-backend.test.cjs restaurant-cancellation-history.test.cjs restaurant-service.test.cjs",

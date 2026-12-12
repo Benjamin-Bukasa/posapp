@@ -86,6 +86,8 @@ function Settings() {
     autoPrintGeneralClosureTicket: true,
     showSecondaryAmounts: true,
   });
+  const [ticketBusinessName,setTicketBusinessName]=useState("");
+  const [savingTicketName,setSavingTicketName]=useState(false);
   const [closureTicketForm, setClosureTicketForm] = useState({
     closurePaperFormat: "80mm",
     closureHeaderText: "Rapport de cloture",
@@ -299,6 +301,7 @@ function Settings() {
   }, [preferences]);
 
   useEffect(() => {
+    setTicketBusinessName(receiptSettings.restaurantBusinessName || "");
     setClosureTicketForm({
       closurePaperFormat: receiptSettings.closurePaperFormat || "80mm",
       closureHeaderText: receiptSettings.closureHeaderText || "Rapport de cloture",
@@ -557,6 +560,17 @@ function Settings() {
     if(targetWindow)targetWindow.close();
     if(!canRestaurant(user,'closure_print'))throw new Error('Permission requise : restaurant.closure_print');
     if(report)await printRestaurantClosure({report,targetWindow,receiptSettings:{...receiptSettings,...closureTicketForm}});
+  };
+
+  const handleSaveTicketName = async () => {
+    if(savingTicketName || !canUpdateReceiptSettings)return;
+    setSavingTicketName(true);
+    try {
+      await apiPatch("/api/receipt-settings/current",{...receiptSettings,restaurantBusinessName:ticketBusinessName.trim()});
+      await loadReceiptSettings({force:true});
+      showToast({title:"Nom enregistré",message:"Le nom affiché sur les tickets restaurant a été mis à jour.",variant:"success"});
+    } catch(error) {showToast({title:"Enregistrement impossible",message:error.message,variant:"danger"});}
+    finally {setSavingTicketName(false);}
   };
 
   const handleSaveClosureSettings = async () => {
@@ -1336,6 +1350,17 @@ function Settings() {
               onClick={handleSavePrinterSettings}
             />
           </div>
+        </div>
+
+        <div className={settingsCardClassName}>
+          <h2 className="text-base font-semibold text-text-primary">Nom de l’entreprise sur les tickets</h2>
+          <p className="mt-1 text-sm text-text-secondary">Personnalisez le nom imprimé sur les factures, additions, bons cuisine et tickets de clôture du restaurant.</p>
+          <label className="mt-4 flex flex-col gap-2 text-sm text-text-primary">Nom affiché
+            <input type="text" maxLength={160} value={ticketBusinessName} onChange={event=>setTicketBusinessName(event.target.value)} disabled={savingTicketName||!canUpdateReceiptSettings} placeholder={user?.tenantName||"Nom de votre entreprise"} className="rounded-xl border border-border bg-background px-4 py-3 outline-none focus:border-accent"/>
+          </label>
+          <p className="mt-2 text-xs text-text-secondary">Laissez vide pour utiliser le nom habituel. Le nom est partagé entre les postes de caisse de votre entreprise.</p>
+          <div className="mt-4 flex justify-end"><Button type="button" label={savingTicketName?"Enregistrement…":"Enregistrer le nom"} variant="primary" size="small" disabled={savingTicketName||!canUpdateReceiptSettings} onClick={handleSaveTicketName}/></div>
+          {!canUpdateReceiptSettings&&<p className="mt-2 text-xs text-text-secondary">La permission de modification des paramètres est nécessaire pour changer ce nom.</p>}
         </div>
 
         <div className={settingsCardClassName}>

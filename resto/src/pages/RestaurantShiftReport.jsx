@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import useReceiptSettingsStore from "../stores/receiptSettingsStore";
+import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Printer } from "lucide-react";
 import DataTable from "../components/ui/datatable";
 import { apiGet, apiGetBlob, buildQuery } from "../services/apiClient";
@@ -66,7 +67,7 @@ export default function RestaurantShiftReport() {
     try{
       const full=await apiGet("/api/restaurant/reports/"+encodeURIComponent(sessionId));
       const target=printerTarget(usePrinterStore.getState().settings,"CASH");
-      await printBytesViaLocalService({bytes:buildShiftSlip(full),printerServiceUrl:target.url,printerName:target.printer,jobId:"shift-report-"+crypto.randomUUID(),jobName:"Rapport de service "+full.kind});
+      await printBytesViaLocalService({bytes:buildShiftSlip(full,await useReceiptSettingsStore.getState().loadSettings()),printerServiceUrl:target.url,printerName:target.printer,jobId:"shift-report-"+crypto.randomUUID(),jobName:"Rapport de service "+full.kind});
     }catch(err){showToast({title:"Impression impossible",message:err.message,variant:"danger"});}
     finally{setPrinting(false);}
   };

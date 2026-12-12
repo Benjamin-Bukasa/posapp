@@ -4,6 +4,7 @@ const tableName = "receipt_settings";
 
 const defaultReceiptSettings = {
   paperFormat: "80mm",
+  restaurantBusinessName: "",
   logoUrl: "",
   showLogo: false,
   logoMonochrome: true,
@@ -204,6 +205,8 @@ const ensureReceiptSettingsTable = async () => {
     )
   `);
 
+  await prisma.$executeRawUnsafe(`ALTER TABLE "${tableName}" ADD COLUMN IF NOT EXISTS "restaurantBusinessName" TEXT`);
+
   await prisma.$executeRawUnsafe(`
     CREATE INDEX IF NOT EXISTS "receipt_settings_tenant_idx"
     ON "${tableName}" ("tenantId")
@@ -270,6 +273,7 @@ const getReceiptSettings = async ({ tenantId }) => {
     `
       SELECT
         "tenantId",
+        "restaurantBusinessName",
         "paperFormat",
         "logoUrl",
         "showLogo",
@@ -365,9 +369,10 @@ const upsertReceiptSettings = async ({ tenantId, settings = {} }) => {
         "showClosureSalesTable",
         "showClosureCanceledTable",
         "showClosureGrandTotal",
+        "restaurantBusinessName",
         "updatedAt"
       ) VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,CURRENT_TIMESTAMP
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,CURRENT_TIMESTAMP
       )
       ON CONFLICT ("tenantId")
       DO UPDATE SET
@@ -406,6 +411,7 @@ const upsertReceiptSettings = async ({ tenantId, settings = {} }) => {
         "showClosureSalesTable" = EXCLUDED."showClosureSalesTable",
         "showClosureCanceledTable" = EXCLUDED."showClosureCanceledTable",
         "showClosureGrandTotal" = EXCLUDED."showClosureGrandTotal",
+        "restaurantBusinessName" = EXCLUDED."restaurantBusinessName",
         "updatedAt" = CURRENT_TIMESTAMP
     `,
     `${tenantId}:receipt`,
@@ -445,6 +451,7 @@ const upsertReceiptSettings = async ({ tenantId, settings = {} }) => {
     Boolean(next.showClosureSalesTable),
     Boolean(next.showClosureCanceledTable),
     Boolean(next.showClosureGrandTotal),
+    next.restaurantBusinessName || null,
   );
 
   return getReceiptSettings({ tenantId });

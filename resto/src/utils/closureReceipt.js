@@ -234,7 +234,7 @@ export const buildClosureEscPosReceipt = ({
   }
   bytes.push(ESC, 0x45, 0x00);
   if (settings.showClosureBusinessName) {
-    pushText(bytes, `${report?.businessName || "POSapp"}\n`);
+    pushText(bytes, `${settings.restaurantBusinessName || report?.businessName || "POSapp"}\n`);
   }
   if (settings.showClosureHeaderText && settings.closureHeaderText) {
     wrapText(settings.closureHeaderText, width).forEach((line) =>
@@ -395,7 +395,7 @@ export const buildClosureReceiptHtml = ({
             }
             ${
               settings.showClosureBusinessName
-                ? `<div class="subtitle">${escapeHtml(report?.businessName || "POSapp")}</div>`
+                ? `<div class="subtitle">${escapeHtml(settings.restaurantBusinessName || report?.businessName || "POSapp")}</div>`
                 : ""
             }
             ${

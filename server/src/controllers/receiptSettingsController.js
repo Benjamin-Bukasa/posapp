@@ -15,8 +15,10 @@ const getCurrentReceiptSettings = async (req, res) => {
 
 const updateCurrentReceiptSettings = async (req, res) => {
   const body = req.body || {};
+  if(body.restaurantBusinessName != null && (typeof body.restaurantBusinessName !== "string" || body.restaurantBusinessName.trim().length > 160)) return res.status(400).json({message:"Le nom affiché sur les tickets doit contenir au maximum 160 caractères."});
   const allowedFormats = new Set(["58mm", "80mm"]);
   const settings = {
+    ...(body.restaurantBusinessName === undefined ? {} : {restaurantBusinessName:normalizeText(body.restaurantBusinessName,160)}),
     paperFormat: allowedFormats.has(String(body.paperFormat || "").trim())
       ? String(body.paperFormat).trim()
       : "80mm",

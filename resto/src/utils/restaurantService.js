@@ -222,7 +222,7 @@ export const buildRestaurantSlip = (job, receiptSettings = {}, context = {}) => 
   const width = settings.paperFormat === "58mm" ? 32 : 48;
   const header = [];
   if (settings.showStoreName) header.push(data.storeName || context.storeName || "POSapp");
-  if (settings.showBusinessName) header.push(data.businessName || context.businessName || "POSapp");
+  if (settings.showBusinessName) header.push(settings.restaurantBusinessName || data.businessName || context.businessName || "POSapp");
   if (settings.showHeaderText && settings.headerText) header.push(settings.headerText);
   if (settings.showCashier && (data.cashierName || context.cashierName)) header.push("Imprime par: " + (data.cashierName || context.cashierName));
   const wrap = value => ascii(value).split("\n").flatMap(line => {
@@ -289,8 +289,9 @@ export const serverTicket = (order, products = []) => {
   return ticket;
 };
 
-export const buildShiftSlip = (report) => {
+export const buildShiftSlip = (report, receiptSettings = {}) => {
   const rows = [
+    ...(receiptSettings.restaurantBusinessName ? [receiptSettings.restaurantBusinessName] : []),
     report.kind === "FINAL"
       ? "CLOTURE DEFINITIVE"
       : "RAPPORT PROVISOIRE - NON CLOTURE",
