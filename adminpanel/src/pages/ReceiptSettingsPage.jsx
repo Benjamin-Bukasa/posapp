@@ -1,3 +1,4 @@
+import { receiptStoreName } from "../utils/receiptStoreName";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Printer, ReceiptText, Save, X } from "lucide-react";
 import { API_URL, requestJson } from "../api/client";
@@ -10,6 +11,7 @@ const cardClassName = "rounded-xl border border-border bg-surface p-5 shadow-sm"
 
 const DEFAULT_RECEIPT_SETTINGS = {
   paperFormat: "80mm",
+  restaurantStoreName: "",
   logoUrl: "",
   showLogo: false,
   logoMonochrome: true,
@@ -141,7 +143,7 @@ const buildPrintableReceiptHtml = ({ settings, user }) => {
   const paperWidth = settings.paperFormat === "58mm" ? "58mm" : "80mm";
   const logoSource = resolveAssetUrl(settings.logoUrl);
   const businessName = user?.tenantName || "POSapp";
-  const storeName = user?.storeName || "Boutique principale";
+  const storeName = receiptStoreName(settings,user?.storeName || "Boutique principale");
 
   return `<!doctype html>
   <html lang="fr">
@@ -342,7 +344,7 @@ const ReceiptPreview = ({ settings, user }) => {
   const widthClass = settings.paperFormat === "58mm" ? "w-[250px]" : "w-[330px]";
   const logoSource = resolveAssetUrl(settings.logoUrl);
   const businessName = user?.tenantName || "POSapp";
-  const storeName = user?.storeName || "Boutique principale";
+  const storeName = receiptStoreName(settings,user?.storeName || "Boutique principale");
 
   return (
     <div
@@ -682,6 +684,11 @@ const ReceiptSettingsPage = () => {
               </div>
             </div>
 
+            <div className="mt-4 grid gap-2">
+              <label className="text-sm font-medium text-text-primary">Première ligne des tickets restaurant</label>
+              <input type="text" maxLength={160} value={settings.restaurantStoreName || ""} onChange={event=>setField("restaurantStoreName",event.target.value)} placeholder="LILI BLOOM" className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none focus:border-secondary"/>
+              <p className="text-xs text-text-secondary">Nom imprimé en tête des factures, additions et bons cuisine du restaurant. Pour Lili Bloom GB Boutique, le nom utilisé par défaut est LILI BLOOM.</p>
+            </div>
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className="grid gap-2">
                 <label className="text-sm font-medium text-text-primary">Format du ticket</label>

@@ -1,3 +1,4 @@
+import { receiptStoreName } from "./receiptStoreName.js";
 import { normalizeReceiptSettings } from "./receiptSettings.js";
 import { serviceGroup } from "./restaurant.js";
 import { convertToPrimaryAmount, formatPrimaryAmount } from "./currency.js";
@@ -46,7 +47,7 @@ const ascii = (text) =>
     .replace(/[^\x20-\x7E\n]/g, " ");
 const line = (item) =>
   `${item.quantity} x ${item.product}${item.options?.length ? "\n   " + item.options.map((option) => option.label).join(", ") : ""}${item.note ? `\n   NOTE: ${item.note}` : ""}`;
-const buildRestaurantSlipBody = (job, receiptSettings = {}) => {
+const buildRestaurantSlipBody = (job, receiptSettings = {}, context = {}) => {
   const data = job.payload;
   if (job.destination === "CASH" && data.kind === "SETTLEMENT") {
     const text =
@@ -100,7 +101,8 @@ const buildRestaurantSlipBody = (job, receiptSettings = {}) => {
     const receipt = buildEscPosReceipt({
       order: data.sale,
       amountReceived: data.amountReceived,
-      businessName: data.sale?.store?.name || "Lili",
+      storeName: data.sale?.store?.name || context.storeName,
+      businessName: data.businessName || context.businessName || "POSapp",
       receiptSettings,
     });
     const title = new TextEncoder().encode(
@@ -216,12 +218,12 @@ ${data.name} - ${data.mode}
 // Keep the same shop header, paper width and footer as the cashier receipt.
 export const buildRestaurantSlip = (job, receiptSettings = {}, context = {}) => {
   const data = job.payload;
-  const raw = buildRestaurantSlipBody(job, receiptSettings);
+  const raw = buildRestaurantSlipBody(job, receiptSettings, context);
   if (job.destination === "CASH" && data.kind === "RECEIPT") return raw;
   const settings = normalizeReceiptSettings(receiptSettings);
   const width = settings.paperFormat === "58mm" ? 32 : 48;
   const header = [];
-  if (settings.showStoreName) header.push(data.storeName || context.storeName || "POSapp");
+  if (settings.showStoreName) header.push(receiptStoreName(settings,data.storeName || context.storeName || "POSapp"));
   if (settings.showBusinessName) header.push(settings.restaurantBusinessName || data.businessName || context.businessName || "POSapp");
   if (settings.showHeaderText && settings.headerText) header.push(settings.headerText);
   if (settings.showCashier && (data.cashierName || context.cashierName)) header.push("Imprime par: " + (data.cashierName || context.cashierName));

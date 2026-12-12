@@ -1,3 +1,4 @@
+import { receiptStoreName } from "./receiptStoreName.js";
 const encoder = new TextEncoder();
 
 import {
@@ -108,6 +109,7 @@ export const buildEscPosReceipt = ({
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
   businessName = settings.restaurantBusinessName || businessName;
+  storeName = receiptStoreName(settings,storeName || businessName);
   const bytes = [];
   const payment = order?.payments?.[0] || null;
   const currencyCode = order?.currencyCode || payment?.currencyCode || "USD";

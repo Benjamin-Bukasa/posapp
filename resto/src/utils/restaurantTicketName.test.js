@@ -17,3 +17,13 @@ test("USB tickets and closure receipts use the same restaurant business name",()
  assert.ok(buildClosureReceiptHtml({report,receiptSettings:settings}).includes('Lili Bloom Restaurant'));
  assert.match(new TextDecoder().decode(buildClosureEscPosReceipt({report,receiptSettings:settings})),/Lili Bloom Restaurant/);
 });
+
+test("first restaurant ticket line defaults to LILI BLOOM and accepts an admin override",()=>{
+ for(const name of ["Lili Bloom GB Boutique","LILI BLOOM GB BOUTIQUE"]){
+  const job={destination:"CASH",payload:{...payload,kind:"BILL"}};
+  const html=restaurantSlipHtml(job,{}, {storeName:name,businessName:"Entreprise"});assert.ok(html.includes('class="title">LILI BLOOM</div>'));assert.ok(!html.includes(name));
+  const bytes=buildRestaurantSlip(job,{}, {storeName:name,businessName:"Entreprise"});assert.match(new TextDecoder().decode(bytes),/LILI BLOOM/);assert.ok(!new TextDecoder().decode(bytes).includes(name));
+ }
+ const custom=restaurantSlipHtml({destination:"KITCHEN",payload:{...payload,kind:"ORDER"}},{restaurantStoreName:"Ma boutique"},{storeName:"Lili Bloom GB Boutique"});assert.ok(custom.includes('class="title">Ma boutique</div>'));
+ const other=restaurantSlipHtml({destination:"CASH",payload:{...payload,kind:"BILL"}},{},{storeName:"Autre boutique"});assert.ok(other.includes('class="title">Autre boutique</div>'));
+});

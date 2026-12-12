@@ -1,3 +1,4 @@
+import { receiptStoreName } from "./receiptStoreName.js";
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
@@ -230,7 +231,7 @@ export const buildClosureEscPosReceipt = ({
   bytes.push(ESC, 0x61, 0x01);
   bytes.push(ESC, 0x45, 0x01);
   if (settings.showClosureStoreName) {
-    pushText(bytes, `${report?.storeName || "Boutique"}\n`);
+    pushText(bytes, `${receiptStoreName(settings,report?.storeName || "Boutique")}\n`);
   }
   bytes.push(ESC, 0x45, 0x00);
   if (settings.showClosureBusinessName) {
@@ -390,7 +391,7 @@ export const buildClosureReceiptHtml = ({
           <div class="center">
             ${
               settings.showClosureStoreName
-                ? `<div class="title">${escapeHtml(report?.storeName || "Boutique")}</div>`
+                ? `<div class="title">${escapeHtml(receiptStoreName(settings,report?.storeName || "Boutique"))}</div>`
                 : ""
             }
             ${

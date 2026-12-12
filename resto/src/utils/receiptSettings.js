@@ -1,6 +1,7 @@
 export const DEFAULT_RECEIPT_SETTINGS = {
   paperFormat: "80mm",
   restaurantBusinessName: "",
+  restaurantStoreName: "",
   logoUrl: "",
   showLogo: false,
   logoMonochrome: true,
