@@ -147,6 +147,8 @@ const report = async (user, sessionId, internal = false, db = prisma) => {
           .filter((item) => item.isGift)
           .map((item) => ({
             table: row.name,
+            createdAt: row.createdAt,
+            actorId: row.createdById,
             product: item.product,
             quantity: item.quantity,
             reason: item.giftReasonNote,

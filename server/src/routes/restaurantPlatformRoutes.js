@@ -75,6 +75,17 @@ router.post(
   async (req, res) =>
     res.json(await settlement.settle(req.user, req.params.id, req.body || {})),
 );
+router.get("/report-sessions",permission("restaurant.reports"),async(req,res)=>res.json(await require("../services/restaurantShiftTableService").sessions(req.user)));
+router.get("/reports/:id/table",permission("restaurant.reports"),async(req,res)=>{
+  const table=require("../services/restaurantShiftTableService");
+  const result=await table.data(req.user,req.params.id,req.query);
+  if(req.query.export){
+    if(!["xlsx","pdf"].includes(req.query.export))return res.status(400).json({message:"Format d’export invalide."});
+    return require("../utils/exporter").sendExport(res,result.rows,"rapport-service-restaurant",req.query.export,{columns:table.exportColumns});
+  }
+  const {rows,...payload}=result;
+  return res.json(payload);
+});
 router.get(
   "/reports/current",
   permission("restaurant.reports"),
