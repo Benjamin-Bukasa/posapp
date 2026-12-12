@@ -1,3 +1,14 @@
+const mergeIngredients = (previous, current, oldQuantity, newQuantity) => {
+  const totals = new Map();
+  for (const [ingredients, portions] of [[previous, oldQuantity], [current, newQuantity-oldQuantity]]) {
+    for (const ingredient of ingredients) {
+      const key = ingredient.productId + ":" + ingredient.storageZoneId;
+      const old = totals.get(key);
+      totals.set(key,{...ingredient, quantity:(old?.quantity || 0)+ingredient.perUnit*portions});
+    }
+  }
+  return [...totals.values()].map(({quantity,...ingredient})=>({...ingredient,perUnit:quantity/newQuantity}));
+};
 ﻿const { randomUUID } = require("node:crypto");
 const { fail } = require("../utils/restaurantOrderRules");
 const { consumeInventoryLotsFefo } = require("../utils/inventoryLotStore");
@@ -24,8 +35,6 @@ const consumeLines = async (tx, user, order, items, predicate = () => true) => {
         },
         orderBy: { createdAt: "asc" },
       });
-  if (!zone)
-    fail("Configurez une zone de stock boutique avant la préparation.", 400);
   const products = await tx.product.findMany({
     where: {
       tenantId: user.tenantId,
@@ -37,11 +46,13 @@ const consumeLines = async (tx, user, order, items, predicate = () => true) => {
   const replacements = new Map();
   for (const item of needed) {
     const article = products.find((product) => product.id === item.productId);
-    if (!article?.components?.length)
-      fail("Fiche technique manquante : " + item.product, 400);
+    if (!article) fail("Article restaurant introuvable.", 400);
     const delta = item.quantity - (item.stockConsumedQuantity || 0),
       ingredients = [];
-    for (const component of [...article.components].sort((a, b) =>
+    const missing = [];
+    if (!article.components?.length) missing.push({reason:"NO_RECIPE"});
+    if (!zone) missing.push({reason:"NO_STOCK_ZONE"});
+    for (const component of [...(article.components || [])].sort((a, b) =>
       String(a.componentProductId).localeCompare(String(b.componentProductId)),
     )) {
       if (
@@ -56,36 +67,42 @@ const consumeLines = async (tx, user, order, items, predicate = () => true) => {
           "Exprimez les recettes en unités entières de stock (par exemple grammes).",
           400,
         );
-      await consumeInventoryLotsFefo(tx, {
+      const consumedLots = zone ? await consumeInventoryLotsFefo(tx, {
         tenantId: user.tenantId,
         storeId: user.storeId,
         storageZoneId: zone.id,
         productId: component.componentProductId,
         quantity,
-      });
-      await tx.inventoryMovement.create({
+        allowPartial: true,
+      }) : [];
+      const consumedQuantity = consumedLots.reduce((sum,lot)=>sum+Number(lot.consumedQuantity || 0),0);
+      if(consumedQuantity < quantity) missing.push({productId:component.componentProductId,required:quantity,consumed:consumedQuantity,shortfall:quantity-consumedQuantity});
+      if(consumedQuantity > 0) await tx.inventoryMovement.create({
         data: {
           tenantId: user.tenantId,
           productId: component.componentProductId,
           storageZoneId: zone.id,
-          quantity,
+          quantity: consumedQuantity,
           movementType: "OUT",
           sourceType: "DIRECT",
           sourceId: order.id,
           createdById: user.id,
         },
       });
-      ingredients.push({
+      if(consumedQuantity > 0) ingredients.push({
         productId: component.componentProductId,
         name: component.componentProduct.name,
-        perUnit: Number(component.quantity),
+        perUnit: consumedQuantity / delta,
         storageZoneId: zone.id,
       });
     }
+    if(missing.length) await tx.auditLog.create({data:{tenantId:user.tenantId,userId:user.id,action:"RESTAURANT_STOCK_SHORTFALL",entity:"restaurantOrder",entityId:order.id,meta:{lineId:item.lineId,productId:item.productId,quantity:delta,missing}}});
+    // This quantity marks portions already processed for preparation/payment;
+    // stockIngredients records only the quantities actually deducted.
     replacements.set(item.lineId, {
       ...item,
       stockConsumedQuantity: item.quantity,
-      stockIngredients: ingredients,
+      stockIngredients: mergeIngredients(item.stockIngredients || [],ingredients,item.stockConsumedQuantity || 0,item.quantity),
     });
   }
   return items.map((item) => replacements.get(item.lineId) || item);

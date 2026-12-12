@@ -13,7 +13,7 @@ const columns=[
   {header:"Annulée le",render:row=>new Date(row.canceledAt||row.createdAt).toLocaleString("fr-FR")},
   {header:"Annulée par",accessor:"canceledByName"},
   {header:"Motif",render:row=><p className="max-w-xs whitespace-pre-wrap break-words">{row.reason}</p>},
-  {header:"Addition",render:row=>row.billWasIssued?"Émise avant annulation":"Non émise"},
+  {header:"Addition",render:row=>row.wasPaid?"Réglée puis annulée":row.billWasIssued?"Émise avant annulation":"Non émise"},
   {header:"Statut",render:()=><Badge label="Annulée" variant="danger"/>},
 ];
 export default function RestaurantCancellationHistory(){
@@ -57,7 +57,7 @@ export default function RestaurantCancellationHistory(){
     <Modal isOpen={Boolean(detail)} title={detail?.name||"Commande annulée"} confirmLabel="Fermer" cancelButtonClassName="hidden" onConfirm={()=>setDetail(null)} onCancel={()=>setDetail(null)}>
       <p><strong>Annulée par :</strong> {detail?.canceledByName}</p>
       <p className="whitespace-pre-wrap break-words"><strong>Motif :</strong> {detail?.reason}</p>
-      <p className="mt-2 text-sm text-text-secondary">{detail?.billWasIssued?"L’addition avait été émise avant l’annulation.":"Aucune addition émise avant l’annulation."}</p>
+      <p className="mt-2 text-sm text-text-secondary">{detail?.wasPaid?"L’addition avait été réglée. Son annulation financière est conservée dans l’historique.":detail?.billWasIssued?"L’addition avait été émise avant l’annulation.":"Aucune addition émise avant l’annulation."}</p>
       <ul className="mt-4 max-h-80 space-y-2 overflow-auto">{detail?.items?.map(item=><li key={item.lineId} className="rounded-lg border border-border p-3"><strong>{item.product} × {item.quantity}</strong><p>{item.isGift?"Offert":`${item.unitPrice} ${item.currencyCode||""} par article`}</p>{item.note&&<p className="text-sm">{item.note}</p>}</li>)}</ul>
     </Modal>
   </>;

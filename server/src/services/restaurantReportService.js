@@ -46,7 +46,7 @@ const report = async (user, sessionId, internal = false, db = prisma) => {
     user.storeId,
   );
   const settlements = await db.$queryRawUnsafe(
-    'SELECT settlement.*,r."name" FROM "restaurantSettlements" settlement JOIN "restaurantOrders" r ON r."id"=settlement."orderId" WHERE settlement."tenantId"=$1 AND settlement."storeId"=$2 AND settlement."cashSessionId"=$3 ORDER BY settlement."createdAt"',
+    'SELECT settlement.*,r."name" FROM "restaurantSettlements" settlement JOIN "restaurantOrders" r ON r."id"=settlement."orderId" WHERE settlement."tenantId"=$1 AND settlement."storeId"=$2 AND settlement."cashSessionId"=$3 AND r."status"<>\'CANCELED\' ORDER BY settlement."createdAt"',
     user.tenantId,
     user.storeId,
     session.id,

@@ -2326,3 +2326,45 @@ body:has(.resto-shell) {
 .ticket-close-all { flex-shrink: 0; padding: 7px 9px; font-size: 10px !important; white-space: nowrap; }
 
 .resto-install-button { width: 100%; border: 1px solid rgb(var(--secondary) / .2); background: rgb(var(--accent) / .2); text-align: left; }
+
+/* Compact restaurant menu cards; photo and add button share the same action. */
+.restaurant-pos .menu-products {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.restaurant-pos .menu-product { padding: 6px; border-radius: 11px; }
+.restaurant-pos .product-photo { height: 112px; }
+.restaurant-pos .product-photo-add {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.restaurant-pos .product-photo-add:focus-visible {
+  outline: 3px solid rgb(var(--secondary));
+  outline-offset: 2px;
+}
+.restaurant-pos .product-photo-add:disabled { cursor: default; }
+.restaurant-pos .product-photo-add:not(:disabled):hover .product-image > img {
+  transform: scale(1.035);
+}
+.restaurant-pos .product-info { padding: 6px 3px 2px; }
+.restaurant-pos .product-info h3 {
+  font-size: 12px;
+  line-height: 1.4;
+  min-height: 34px;
+  margin-bottom: 5px;
+}
+.restaurant-pos .product-price { margin-bottom: 6px; }
+.restaurant-pos .product-price > strong { font-size: 12px; }
+.restaurant-pos .add-dish { min-height: 34px; }
+.restaurant-pos .quantity-control { min-height: 34px; }
+@media (max-width: 480px) {
+  .restaurant-pos .menu-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .restaurant-pos .product-photo { height: 100px; }
+}

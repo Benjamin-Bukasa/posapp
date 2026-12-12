@@ -74,7 +74,7 @@ test("a follow-up kitchen ticket includes only the newly released lines", () => 
   assert.ok(!text.includes("Salade"));
   assert.ok(!text.includes("Tarte"));
 });
-test("same product can appear in multiple courses without exceeding shared available stock", () => {
+test("same product can appear in multiple courses even when their total exceeds available stock", () => {
   const product = { id: "burger", product: "Burger", quantity: 3 };
   let items = changeQuantity([], { ...product, course: "ENTREE" }, 1);
   items = changeQuantity(items, { ...product, course: "PLAT" }, 2);
@@ -84,14 +84,14 @@ test("same product can appear in multiple courses without exceeding shared avail
     3,
   );
   items = changeQuantity(items, { ...product, course: "DESSERT" }, 1);
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 3);
   const first = items[0];
   items = changeQuantity(
     items,
     { ...product, lineId: first.lineId, course: first.course },
     -1,
   );
-  assert.equal(items.length, 1);
+  assert.equal(items.length, 2);
   assert.equal(items[0].course, "PLAT");
 });
 

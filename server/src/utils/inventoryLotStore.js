@@ -568,6 +568,7 @@ const consumeInventoryLotsFefo = async (
     storageZoneId,
     productId,
     quantity,
+    allowPartial = false,
   },
 ) => {
   const normalizedQuantity = Math.abs(toNumber(quantity));
@@ -582,7 +583,7 @@ const consumeInventoryLotsFefo = async (
   });
 
   const totalAvailable = lots.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
-  if (totalAvailable + 0.0001 < normalizedQuantity) {
+  if (!allowPartial && totalAvailable + 0.0001 < normalizedQuantity) {
     throw Object.assign(new Error("Stock insuffisant par lot pour cette operation."), {
       status: 400,
     });

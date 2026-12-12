@@ -54,13 +54,14 @@ test("a stable category ID takes priority over a renamed category label", () => 
     1,
   );
 });
-test("cart quantity is bounded by stock and zero removes the line", () => {
-  let items = changeQuantity([], products[0], 1);
-  items = changeQuantity(items, products[0], 8);
-  assert.equal(items[0].cartQty, 3);
-  assert.deepEqual(changeQuantity(items, products[0], -3), []);
-  assert.deepEqual(changeQuantity([], products[1], 1), []);
+test("restaurant cart sells without stock while keeping a 999 quantity limit", () => {
+ let items=changeQuantity([],products[0],1);
+ items=changeQuantity(items,products[0],8);assert.equal(items[0].cartQty,9);
+ assert.deepEqual(changeQuantity(items,products[0],-9),[]);
+ assert.equal(changeQuantity([], {...products[1],quantity:0,hasTechnicalSheet:false},1)[0].cartQty,1);
+ assert.equal(changeQuantity([],products[0],10000)[0].cartQty,999);
 });
+
 test("editing a ticket never mutates another ticket's items", () => {
   const first = changeQuantity([], products[0], 1);
   const second = changeQuantity(first, products[0], 1);

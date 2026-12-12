@@ -30,3 +30,13 @@ test("the general cashier retains the category ID when adding and updating a car
   assert.equal(store.getState().cartItems[0].cartQty, 2);
   assert.equal(JSON.parse(storage.get("counter-filters")).state.cartItems[0].categoryId,"flowers");
 });
+
+test("cashier adds recipe-free zero-stock items and permits quantities beyond stock",()=>{
+ store.getState().clearCart();
+ const product={id:"service",product:"Service",price:12,quantity:0,hasTechnicalSheet:false};
+ store.getState().addToCart(product);store.getState().addToCart(product);
+ assert.equal(store.getState().cartItems[0].cartQty,2);
+ store.getState().updateCartQty("service",10);assert.equal(store.getState().cartItems[0].cartQty,12);
+ store.getState().updateCartQty("service",10000);assert.equal(store.getState().cartItems[0].cartQty,999);
+ store.getState().updateCartQty("service",-999);assert.equal(store.getState().cartItems.length,0);
+});
