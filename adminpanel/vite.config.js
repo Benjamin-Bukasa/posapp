@@ -9,10 +9,10 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: [
-        "favicon.svg",
-        "pwa-192.png",
-        "pwa-512.png",
-        "apple-touch-icon.png",
+        "app-icon.svg",
+        "app-icon-192.png",
+        "app-icon-512.png",
+        "app-icon-180.png",
       ],
       manifest: {
         id: "/",
@@ -29,19 +29,19 @@ export default defineConfig({
         lang: "fr",
         icons: [
           {
-            src: "/pwa-192.png",
+            src: "/app-icon-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any maskable",
           },
           {
-            src: "/pwa-512.png",
+            src: "/app-icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any maskable",
           },
           {
-            src: "/apple-touch-icon.png",
+            src: "/app-icon-180.png",
             sizes: "180x180",
             type: "image/png",
           },

@@ -1650,7 +1650,7 @@ export const resourceCatalog = {
       templateFileName: "template-entrees-directes-stock.xlsx",
       modalTitle: "Importer des entrees directes en stock",
       modalDescription:
-        "Telechargez le template des entrees directes, renseignez boutique, zone, composant et quantites, puis importez le fichier XLSX.",
+        "Remplissez la feuille StockEntries : une ligne par composant, avec quantité, unité, coût, lot et dates. Répétez la même référence, boutique et zone pour regrouper plusieurs composants dans une seule entrée.",
       templateButtonLabel: "Template entrees directes",
       importButtonLabel: "Importer les entrees directes",
       importSuccessMessage: "Les entrees directes en stock ont ete importees avec succes.",
@@ -1909,7 +1909,7 @@ export const resourceCatalog = {
   }),
   "/configurations/articles/fiche-technique": createResource({
     endpoint: "/api/products",
-    defaultQuery: { kind: "ARTICLE", includeComponents: true, isActive: true },
+    defaultQuery: { kind: "ARTICLE", includeComponents: true, hasTechnicalSheet: true, isActive: true },
     columns: technicalColumns,
     tableTitle: "Fiches techniques",
     tableDescription: "Composition des articles de vente a partir des composants.",
@@ -4893,13 +4893,11 @@ export const editCatalog = {
   },
   "/configurations/articles/produits": {
     ...componentProductForm,
+    fields: componentProductForm.fields.flatMap(field => field.name === "name" ? [field,{name:"createArticle",label:"Faire de ce composant un article",type:"checkbox",initialValue:false,description:"Crée un article de vente composé de 1 unité de ce composant. Le composant et son stock sont conservés. Un article déjà lié ne sera pas recréé."}] : [field]),
     editPath: "/configurations/articles/produits/modifier",
     detailEndpoint: (id) => `/api/products/${id}`,
     buildFormValues: productFormValues,
-    buildUpdateRequest: basePatchBuilder(
-      componentProductForm.buildRequest,
-      (id) => `/api/products/${id}`,
-    ),
+    buildUpdateRequest: (values,id) => ({endpoint:`/api/products/${id}`,method:"PATCH",body:{...buildProductRequest(values,"COMPONENT").body,createArticle:Boolean(values.createArticle)}}),
     deleteRequest: (id) => ({ endpoint: `/api/products/${id}`, method: "DELETE" }),
     canEdit: alwaysMutable,
     canDelete: (row) => row?.isActive !== false,
