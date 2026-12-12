@@ -12,3 +12,14 @@
   context,
  };
 }
+
+// Manual copies may use the Windows default printer. The local job ledger
+// requires an explicit printer whenever a jobId is supplied.
+export function restaurantReprintOptions(target, createId = () => crypto.randomUUID()) {
+ const printerName = String(target.printer || "").trim();
+ return {
+  printerServiceUrl: target.url,
+  printerName,
+  ...(printerName ? {jobId: "reprint-" + createId()} : {}),
+ };
+}

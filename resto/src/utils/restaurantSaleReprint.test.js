@@ -23,3 +23,20 @@ test("saved final receipt payload is reused with its original options, amounts a
  const receiptPayload={kind:"SETTLEMENT",paid:true,name:"Table 4",total:20,received:20,remaining:0,items:[{product:"Soupe",quantity:2,options:[{label:"Sans sel"}]}],payments:[{method:"CASH",amount:20,tendered:25,change:5}]};
  const result=restaurantSaleReprint({...sale,restaurantOrder:{...sale.restaurantOrder,receiptPayload}},{},{});assert.equal(result.job.payload,receiptPayload);assert.equal(result.job.payload.payments[0].change,5);assert.equal(result.job.payload.items[0].options[0].label,"Sans sel");
 });
+
+
+test("manual USB reprint supports the Windows default printer without a ledger job ID",async()=>{
+ const {restaurantReprintOptions}=await import("./restaurantSaleReprint.js");
+ const options=restaurantReprintOptions({url:"http://127.0.0.1:3211",printer:" "},()=>{throw Error("ID must not be required for default printer");});
+ assert.equal(options.printerName,"");assert.equal(options.jobId,undefined);
+ const {createPrintDispatcher}=await import("../../../local-printer-service/src/printJobLedger.js");
+ let calls=0;const dispatch=createPrintDispatcher({directory:"unused",printRaw:async job=>{calls++;assert.equal(job.printerName,"");return {ok:true};}});
+ await dispatch({...options,contentBase64:"dGlja2V0"});assert.equal(calls,1);
+});
+test("explicit USB printers keep unique IDs for intentional copies",async()=>{
+ const {restaurantReprintOptions}=await import("./restaurantSaleReprint.js");
+ let sequence=0;const target={url:"http://127.0.0.1:3211",printer:" Caisse USB "};
+ const first=restaurantReprintOptions(target,()=>"copy-"+(++sequence));
+ const second=restaurantReprintOptions(target,()=>"copy-"+(++sequence));
+ assert.equal(first.printerName,"Caisse USB");assert.notEqual(first.jobId,second.jobId);
+});

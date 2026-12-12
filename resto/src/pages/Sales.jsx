@@ -1,4 +1,4 @@
-import { restaurantSaleReprint } from "../utils/restaurantSaleReprint";
+import { restaurantSaleReprint, restaurantReprintOptions } from "../utils/restaurantSaleReprint";
 import { restaurantPrinterTarget } from "../utils/restaurantPrinterTarget";
 import { buildRestaurantSlip } from "../utils/restaurantService";
 import { printRestaurantSlipInBrowser } from "../utils/restaurantBrowserPrint";
@@ -519,7 +519,7 @@ function Sales() {
       const {job,receiptSettings,context}=restaurantSaleReprint(order,user,settings);
       if(target.mode==="browser")await printRestaurantSlipInBrowser(job,receiptSettings,context);
       else {
-        await printBytesViaLocalService({bytes:buildRestaurantSlip(job,receiptSettings,context),printerServiceUrl:target.url,printerName:target.printer,jobId:"reprint-"+crypto.randomUUID(),jobName:"Réimpression facture "+order.id});
+        await printBytesViaLocalService({bytes:buildRestaurantSlip(job,receiptSettings,context),...restaurantReprintOptions(target),jobName:"Réimpression facture "+order.id});
         showToast({title:"Ticket envoyé",message:"La facture a été envoyée à l’imprimante de caisse.",variant:"success"});
       }
     }catch(error){showToast({title:"Réimpression impossible",message:error.message||"Impossible de réimprimer ce ticket.",variant:"danger"});}
