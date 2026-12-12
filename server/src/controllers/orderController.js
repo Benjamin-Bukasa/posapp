@@ -765,7 +765,12 @@ const getOrder = async (req, res) => {
     return res.status(404).json({ message: "Order not found." });
   }
 
-  return res.json(await hydrateOrdersWithCurrencyCodes(order));
+  const hydrated = await hydrateOrdersWithCurrencyCodes(order);
+  if(req.query?.restaurantReceipt === "true") {
+    const [restaurantOrder] = await prisma.$queryRawUnsafe("SELECT r.\"id\",r.\"name\",r.\"mode\",r.\"covers\",r.\"status\",(SELECT job.\"payload\" FROM \"restaurantPrintJobs\" job WHERE job.\"orderId\"=r.\"id\" AND job.\"destination\"='CASH' AND (job.\"payload\"->>'kind'='RECEIPT' OR job.\"payload\"->>'kind'='SETTLEMENT' AND job.\"payload\"->>'paid'='true') ORDER BY job.\"createdAt\" DESC,job.\"id\" DESC LIMIT 1) AS \"receiptPayload\" FROM \"restaurantOrders\" r WHERE r.\"tenantId\"=$1 AND r.\"storeId\"=$2 AND r.\"paidOrderId\"=$3",req.user.tenantId,order.storeId,order.id);
+    return res.json({...hydrated,restaurantOrder:restaurantOrder || null});
+  }
+  return res.json(hydrated);
 };
 
 const getOrderHistory = async (req, res) => {

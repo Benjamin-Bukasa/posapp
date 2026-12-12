@@ -4,7 +4,7 @@ const displayName = value => {
   return normalized === "lilibloomgbboutique" ? "LILI BLOOM" : name;
 };
 export function receiptStoreName(settings = {}, name = "") {
-  return displayName(settings.restaurantStoreName || name);
+  return String(settings.tenantName || "").trim() || displayName(settings.restaurantStoreName || name);
 }
 export function receiptBusinessName(settings = {}, name = "") {
   return displayName(settings.restaurantBusinessName || name);

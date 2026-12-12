@@ -107,6 +107,7 @@ export const buildEscPosReceipt = ({
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
+  storeName = String(settings.tenantName || "").trim() || storeName;
   const bytes = [];
   const payment = order?.payments?.[0] || null;
   const currencyCode = order?.currencyCode || payment?.currencyCode || "USD";

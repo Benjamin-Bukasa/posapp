@@ -98,19 +98,15 @@ const buildRestaurantSlipBody = (job, receiptSettings = {}, context = {}) => {
     ]);
   }
   if (job.destination === "CASH" && data.kind === "RECEIPT") {
-    const receipt = buildEscPosReceipt({
-      order: data.sale,
-      amountReceived: data.amountReceived,
-      storeName: data.sale?.store?.name || context.storeName,
-      businessName: data.businessName || context.businessName || "POSapp",
-      receiptSettings,
+    const settings=normalizeReceiptSettings(receiptSettings);
+    const metadata=["FACTURE REGLEE",[data.name,data.mode].filter(Boolean).join(" - "),data.covers?"COUVERTS: "+data.covers:""].filter(Boolean).join("\n");
+    return buildEscPosReceipt({
+      order:data.sale,amountReceived:data.amountReceived,
+      cashierName:context.cashierName,
+      storeName:data.sale?.store?.name || context.storeName,
+      businessName:data.businessName || context.businessName || "POSapp",
+      receiptSettings:{...settings,showHeaderText:true,headerText:[settings.showHeaderText?settings.headerText:"",metadata].filter(Boolean).join("\n")},
     });
-    const title = new TextEncoder().encode(
-      ascii(`FACTURE REGLEE
-${data.name} - ${data.mode}
-`),
-    );
-    return new Uint8Array([27, 64, 27, 97, 1, ...title, 27, 97, 0, ...receipt]);
   }
   if (job.destination === "CASH" && data.kind === "BILL_VOID")
     return new Uint8Array([

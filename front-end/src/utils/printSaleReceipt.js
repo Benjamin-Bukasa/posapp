@@ -139,6 +139,7 @@ const buildReceiptHtml = ({
   receiptSettings = DEFAULT_RECEIPT_SETTINGS,
 }) => {
   const settings = normalizeReceiptSettings(receiptSettings);
+  storeName = String(settings.tenantName || "").trim() || storeName;
   const payment = order?.payments?.[0] || null;
   const currencyCode = order?.currencyCode || payment?.currencyCode || "USD";
   const total = Number(order?.total || 0);

@@ -1,6 +1,12 @@
+import { restaurantSaleReprint } from "../utils/restaurantSaleReprint";
+import { restaurantPrinterTarget } from "../utils/restaurantPrinterTarget";
+import { buildRestaurantSlip } from "../utils/restaurantService";
+import { printRestaurantSlipInBrowser } from "../utils/restaurantBrowserPrint";
+import { printBytesViaLocalService } from "../utils/localPrintService";
+import useReceiptSettingsStore from "../stores/receiptSettingsStore";
 import { canCancelRestaurantSale } from "../utils/restaurantSalePermissions";
 import { salesCategoryQuery } from "../utils/salesCategory.js";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck,
   CreditCard,
@@ -8,6 +14,7 @@ import {
   EllipsisVertical,
   History,
   Pencil,
+  Printer,
   Receipt,
   Store,
   Trash2,
@@ -96,6 +103,9 @@ function Sales() {
   const currencySettings = useCurrencyStore((state) => state.settings);
   const user = useAuthStore((state) => state.user);
   const showToast = useToastStore((state) => state.showToast);
+  const [printingSaleId,setPrintingSaleId]=useState(null);
+  const printPending=useRef(false);
+  const canReprintSales=hasAnyPermission(user,["restaurant.print"]);
   const [orders, setOrders] = useState([]);
   const [cashSessions, setCashSessions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -497,6 +507,25 @@ function Sales() {
     }
   };
 
+  const handleReprintSale = async row => {
+    if(printPending.current||!canReprintSales)return;
+    printPending.current=true;setPrintingSaleId(row.raw.id);
+    try{
+      const [order,settings,target]=await Promise.all([
+        apiGet("/api/orders/"+encodeURIComponent(row.raw.id)+"?restaurantReceipt=true"),
+        useReceiptSettingsStore.getState().loadSettings({force:true}),
+        restaurantPrinterTarget("CASH"),
+      ]);
+      const {job,receiptSettings,context}=restaurantSaleReprint(order,user,settings);
+      if(target.mode==="browser")await printRestaurantSlipInBrowser(job,receiptSettings,context);
+      else {
+        await printBytesViaLocalService({bytes:buildRestaurantSlip(job,receiptSettings,context),printerServiceUrl:target.url,printerName:target.printer,jobId:"reprint-"+crypto.randomUUID(),jobName:"Réimpression facture "+order.id});
+        showToast({title:"Ticket envoyé",message:"La facture a été envoyée à l’imprimante de caisse.",variant:"success"});
+      }
+    }catch(error){showToast({title:"Réimpression impossible",message:error.message||"Impossible de réimprimer ce ticket.",variant:"danger"});}
+    finally{printPending.current=false;setPrintingSaleId(null);}
+  };
+
   const handleDeleteSale = async () => {
     if (!deleteSale?.raw?.id) return;
     if(!deleteReason.trim()){showToast({title:"Motif obligatoire",message:"Indiquez la raison de l’annulation.",variant:"warning"});return;}
@@ -572,6 +601,7 @@ function Sales() {
                 icon: Eye,
                 onClick: () => setDetailSale(row),
               },
+              ...(canReprintSales ? [{id:"reprint",label:printingSaleId===row.raw?.id?"Impression…":"Réimprimer le ticket",icon:Printer,disabled:row.raw?.status!=="PAID"||Boolean(printingSaleId),onClick:()=>handleReprintSale(row)}] : []),
               ...(canEditRow(row)
                 ? [
                     {

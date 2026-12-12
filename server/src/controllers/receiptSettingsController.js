@@ -3,6 +3,8 @@ const {
   upsertReceiptSettings,
 } = require("../utils/receiptSettingsStore");
 
+const prisma = require("../config/prisma");
+
 const normalizeText = (value, maxLength = 500) => {
   if (!value) return "";
   return String(value).trim().slice(0, maxLength);
@@ -10,7 +12,11 @@ const normalizeText = (value, maxLength = 500) => {
 
 const getCurrentReceiptSettings = async (req, res) => {
   const settings = await getReceiptSettings({ tenantId: req.user.tenantId });
-  return res.json(settings);
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: req.user.tenantId },
+    select: { name: true },
+  });
+  return res.json({ ...settings, tenantName: tenant?.name || "" });
 };
 
 const updateCurrentReceiptSettings = async (req, res) => {
@@ -81,7 +87,11 @@ const updateCurrentReceiptSettings = async (req, res) => {
     settings,
   });
 
-  return res.json(updated);
+  const tenant = await prisma.tenant.findUnique({
+    where: { id: req.user.tenantId },
+    select: { name: true },
+  });
+  return res.json({ ...updated, tenantName: tenant?.name || "" });
 };
 
 module.exports = {

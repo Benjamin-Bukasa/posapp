@@ -460,14 +460,13 @@ const ReceiptPreview = ({ settings, user, storeName, businessName }) => {
 const ReceiptSettingsPage = () => {
   const user = useAuthStore((state) => state.user);
   const accessToken = useAuthStore((state) => state.accessToken);
-  const fallbackStoreName = user?.storeName || user?.tenantName || "";
   const showToast = useToastStore((state) => state.showToast);
   const [settings, setSettings] = useState(DEFAULT_RECEIPT_SETTINGS);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
-  const storeName = receiptStoreName(settings,user?.storeName || businessName);
+  const storeName = receiptStoreName({ ...settings, tenantName: user?.tenantName || settings.tenantName }, businessName);
 
   const canRead = hasAnyPermission(user, ["settings.read"]);
   const canUpdate = hasAnyPermission(user, ["settings.update"]);
@@ -679,12 +678,9 @@ const ReceiptSettingsPage = () => {
             </div>
 
             <div className="mt-4 grid gap-2">
-              <label htmlFor="receipt-first-line" className="text-sm font-medium text-text-primary">Première ligne des tickets restaurant</label>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <input id="receipt-first-line" type="text" maxLength={160} value={settings.restaurantStoreName || ""} onChange={event=>setField("restaurantStoreName",event.target.value)} disabled={!canUpdate||saving||loading} aria-describedby="receipt-first-line-help" placeholder={receiptStoreName({},fallbackStoreName)||"Nom affiché sur le ticket"} className="min-w-0 flex-1 rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary outline-none focus:border-secondary"/>
-                <button type="button" onClick={handleSave} disabled={!canUpdate||saving||loading} className="rounded-xl bg-primary px-4 py-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">{saving?"Enregistrement…":"Enregistrer les paramètres"}</button>
-              </div>
-              <p id="receipt-first-line-help" className="text-xs text-text-secondary">Ce nom apparaît en gras en première ligne. Modifiez-le ici : l’aperçu se met à jour immédiatement. Enregistrez pour l’appliquer aux tickets imprimés et le retrouver à la prochaine connexion.</p>
+              <label htmlFor="receipt-first-line" className="text-sm font-medium text-text-primary">Première ligne du ticket</label>
+              <input id="receipt-first-line" type="text" value={storeName} readOnly className="rounded-xl border border-border bg-background px-4 py-3 text-sm text-text-primary" />
+              <p className="text-xs text-text-secondary">Ce nom reprend le nom du tenant. Pour le modifier, ouvrez Paramètres → Personnalisation et enregistrez le nouveau nom.</p>
             </div>
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <div className="grid gap-2">
