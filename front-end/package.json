@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:pwa": "node --test src/stores/pwaStore.test.js"
+    "test:pwa": "node --test src/stores/pwaStore.test.js",
+    "test:reprint": "node --test src/utils/saleReprint.test.js"
   },
   "dependencies": {
     "axios": "^1.13.6",

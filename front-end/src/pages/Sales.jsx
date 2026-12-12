@@ -1,5 +1,10 @@
+import useUserPreferenceStore from "../stores/userPreferenceStore";
+import useReceiptSettingsStore from "../stores/receiptSettingsStore";
+import printSaleReceipt from "../utils/printSaleReceipt";
+import printReceiptViaLocalService from "../utils/localPrintService";
+import { saleReprintOptions } from "../utils/saleReprint";
 import { salesCategoryQuery } from "../utils/salesCategory.js";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BadgeCheck,
   CreditCard,
@@ -7,6 +12,7 @@ import {
   EllipsisVertical,
   History,
   Pencil,
+  Printer,
   Receipt,
   Store,
   Trash2,
@@ -48,12 +54,6 @@ const endOfDay = (value = new Date()) => {
   date.setDate(date.getDate() + 1);
   return date;
 };
-
-const sumOrderItems = (order) =>
-  (order?.items || []).reduce(
-    (sum, item) => sum + Number(item?.quantity || 0),
-    0,
-  );
 
 const isWithinPeriod = (value, start, end) => {
   const date = new Date(value);
@@ -99,6 +99,11 @@ function Sales() {
   const currencySettings = useCurrencyStore((state) => state.settings);
   const user = useAuthStore((state) => state.user);
   const showToast = useToastStore((state) => state.showToast);
+  const [printingSaleId,setPrintingSaleId]=useState(null);
+  const printPending=useRef(false);
+  const printerPreferencesLoaded=useUserPreferenceStore(state=>state.loaded);
+  const loadPrinterPreferences=useUserPreferenceStore(state=>state.loadPreferences);
+  useEffect(()=>{void loadPrinterPreferences();},[loadPrinterPreferences]);
   const [orders, setOrders] = useState([]);
   const [cashSessions, setCashSessions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -506,6 +511,30 @@ function Sales() {
     }
   };
 
+  const handleReprintSale = async row => {
+    if(printPending.current||!printerPreferencesLoaded)return;
+    printPending.current=true;setPrintingSaleId(row.raw.id);
+    const preferences=useUserPreferenceStore.getState().preferences;
+    let printWindow=null;
+    try {
+      if(preferences.printerMode!=="local_service") {
+        printWindow=window.open("","_blank");
+        if(!printWindow)throw new Error("Autorisez les fenêtres d’impression pour réimprimer ce ticket.");
+        printWindow.document.title="Chargement du ticket";
+        printWindow.document.body.textContent="Chargement du ticket…";
+      }
+      const [order,receiptSettings]=await Promise.all([apiGet("/api/orders/"+encodeURIComponent(row.raw.id)),useReceiptSettingsStore.getState().loadSettings({force:true})]);
+      const options=saleReprintOptions(order,user,receiptSettings);
+      if(preferences.printerMode==="local_service") {
+        await printReceiptViaLocalService({...options,printerServiceUrl:preferences.printerServiceUrl||undefined,printerName:preferences.printerName||undefined});
+        showToast({title:"Ticket envoyé",message:"Le ticket a été envoyé à l’imprimante.",variant:"success"});
+      } else printSaleReceipt({...options,targetWindow:printWindow});
+    } catch(error) {
+      if(printWindow&&!printWindow.closed)printWindow.close();
+      showToast({title:"Réimpression impossible",message:error.message||"Impossible de réimprimer ce ticket.",variant:"danger"});
+    } finally {printPending.current=false;setPrintingSaleId(null);}
+  };
+
   const handleDeleteSale = async () => {
     if (!deleteSale?.raw?.id) return;
     setSubmittingDelete(true);
@@ -579,6 +608,13 @@ function Sales() {
                 label: "Detail",
                 icon: Eye,
                 onClick: () => setDetailSale(row),
+              },
+              {
+                id:"reprint",
+                label:printingSaleId===row.raw?.id?"Impression…":"Réimprimer le ticket",
+                icon:Printer,
+                disabled:row.raw?.status!=="PAID"||Boolean(printingSaleId)||!printerPreferencesLoaded,
+                onClick:()=>handleReprintSale(row),
               },
               ...(canEditRow(row)
                 ? [

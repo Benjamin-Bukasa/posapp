@@ -130,7 +130,7 @@ const previewOrder = {
   ],
 };
 
-const buildPrintableReceiptHtml = ({ settings, user }) => {
+const buildPrintableReceiptHtml = ({ settings, user, storeName, businessName }) => {
   const amountReceived = 25;
   const payment = previewOrder.payments[0];
   const total = Number(previewOrder.total || 0);
@@ -143,8 +143,6 @@ const buildPrintableReceiptHtml = ({ settings, user }) => {
   const change = Math.max(0, paid - total);
   const paperWidth = settings.paperFormat === "58mm" ? "58mm" : "80mm";
   const logoSource = resolveAssetUrl(settings.logoUrl);
-  const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
-  const storeName = receiptStoreName(settings,user?.storeName || businessName);
 
   return `<!doctype html>
   <html lang="fr">
@@ -331,7 +329,7 @@ const buildPrintableReceiptHtml = ({ settings, user }) => {
   </html>`;
 };
 
-const ReceiptPreview = ({ settings, user }) => {
+const ReceiptPreview = ({ settings, user, storeName, businessName }) => {
   const amountReceived = 25;
   const payment = previewOrder.payments[0];
   const total = Number(previewOrder.total || 0);
@@ -344,8 +342,6 @@ const ReceiptPreview = ({ settings, user }) => {
   const change = Math.max(0, paid - total);
   const widthClass = settings.paperFormat === "58mm" ? "w-[250px]" : "w-[330px]";
   const logoSource = resolveAssetUrl(settings.logoUrl);
-  const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
-  const storeName = receiptStoreName(settings,user?.storeName || businessName);
 
   return (
     <div
@@ -470,6 +466,8 @@ const ReceiptSettingsPage = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const businessName = receiptBusinessName(settings,user?.tenantName || "POSapp");
+  const storeName = receiptStoreName(settings,user?.storeName || businessName);
 
   const canRead = hasAnyPermission(user, ["settings.read"]);
   const canUpdate = hasAnyPermission(user, ["settings.update"]);
@@ -485,7 +483,7 @@ const ReceiptSettingsPage = () => {
           token: accessToken,
         });
         if (active) {
-          setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS,fallbackStoreName));
+          setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS));
         }
       } catch (error) {
         if (active) {
@@ -508,7 +506,7 @@ const ReceiptSettingsPage = () => {
     return () => {
       active = false;
     };
-  }, [accessToken, canRead, showToast, fallbackStoreName]);
+  }, [accessToken, canRead, showToast]);
 
   const groupedToggles = useMemo(
     () => [
@@ -535,7 +533,7 @@ const ReceiptSettingsPage = () => {
         token: accessToken,
         body: settings,
       });
-      setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS,fallbackStoreName));
+      setSettings(receiptSettingsForm(payload,DEFAULT_RECEIPT_SETTINGS));
       showToast({
         title: "Ticket enregistre",
         message: "Les parametres du ticket de vente ont ete sauvegardes.",
@@ -609,7 +607,7 @@ const ReceiptSettingsPage = () => {
     }
 
     frameDocument.open();
-    frameDocument.write(buildPrintableReceiptHtml({ settings, user }));
+    frameDocument.write(buildPrintableReceiptHtml({ settings, user, storeName, businessName }));
     frameDocument.close();
   };
 
@@ -785,7 +783,7 @@ const ReceiptSettingsPage = () => {
           </div>
 
           <div className="mt-4 flex justify-center overflow-auto rounded-2xl bg-background p-4">
-            <ReceiptPreview settings={settings} user={user} />
+            <ReceiptPreview settings={settings} user={user} storeName={storeName} businessName={businessName} />
           </div>
         </div>
       </div>
@@ -809,7 +807,7 @@ const ReceiptSettingsPage = () => {
               </button>
             </div>
             <div className="flex justify-center bg-background p-6">
-              <ReceiptPreview settings={settings} user={user} />
+              <ReceiptPreview settings={settings} user={user} storeName={storeName} businessName={businessName} />
             </div>
           </div>
         </div>

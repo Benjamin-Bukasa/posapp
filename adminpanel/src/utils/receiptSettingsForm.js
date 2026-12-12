@@ -1,5 +1,5 @@
-﻿import { receiptStoreName } from "./receiptStoreName.js";
-export function receiptSettingsForm(payload, defaults, fallbackName) {
+export function receiptSettingsForm(payload, defaults) {
   const settings={...defaults,...(payload || {})};
-  return {...settings,restaurantStoreName:receiptStoreName(settings,fallbackName)};
+  // Keep the fallback store name dynamic; only persist an explicit override.
+  return {...settings,restaurantStoreName:settings.restaurantStoreName || ""};
 }
