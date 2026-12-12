@@ -51,12 +51,6 @@ const endOfDay = (value = new Date()) => {
   return date;
 };
 
-const sumOrderItems = (order) =>
-  (order?.items || []).reduce(
-    (sum, item) => sum + Number(item?.quantity || 0),
-    0,
-  );
-
 const isWithinPeriod = (value, start, end) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return false;
@@ -510,6 +504,7 @@ function Sales() {
 
   const handleDeleteSale = async () => {
     if (!deleteSale?.raw?.id) return;
+    if(!deleteReason.trim()){showToast({title:"Motif obligatoire",message:"Indiquez la raison de l’annulation.",variant:"warning"});return;}
     setSubmittingDelete(true);
     try {
       await apiDelete(`/api/orders/${deleteSale.raw.id}`, {
@@ -520,7 +515,7 @@ function Sales() {
       setDeleteSale(null);
       setDeleteReason("");
       showToast({
-        title: "Vente supprimee",
+        title: "Addition annulée",
         message: "La vente a ete annulee et historisee.",
         variant: "success",
       });
@@ -597,7 +592,7 @@ function Sales() {
                 ? [
                     {
                       id: "delete",
-                      label: "Supprimer",
+                      label: "Annuler l’addition",
                       icon: Trash2,
                       variant: "danger",
                       disabled: row.raw?.status === "CANCELED",
@@ -775,9 +770,9 @@ function Sales() {
 
       <Modal
         isOpen={Boolean(deleteSale)}
-        title="Supprimer la vente"
-        description="La vente sera annulee, le stock sera restitue et l'action sera historisee."
-        confirmLabel={submittingDelete ? "Suppression..." : "Supprimer"}
+        title="Annuler cette addition vendue ?"
+        description="L’addition et ses encaissements seront annulés dans le système. Les articles, paiements, votre identité et le motif resteront dans l’historique. Le stock consommé en cuisine n’est pas restitué. Aucun remboursement bancaire ou Mobile Money n’est déclenché automatiquement."
+        confirmLabel={submittingDelete ? "Annulation..." : "Annuler l’addition"}
         cancelLabel="Annuler"
         onCancel={() => {
           if (submittingDelete) return;
@@ -794,7 +789,9 @@ function Sales() {
             onChange={(event) => setDeleteReason(event.target.value)}
             rows={3}
             className="rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:ring-2 focus:ring-accent"
-            placeholder="Expliquez la suppression pour l'historique"
+            maxLength={300}
+            required
+            placeholder="Expliquez l’annulation pour l’historique"
           />
         </label>
       </Modal>

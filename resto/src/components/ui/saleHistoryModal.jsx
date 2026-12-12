@@ -7,6 +7,7 @@ import { formatDate } from "../../utils/formatters";
 const ACTION_LABELS = {
   UPDATED: "Modification",
   DELETED: "Suppression",
+  CANCELED: "Annulation de l’addition réglée",
 };
 
 const stringifyValue = (value) => {
@@ -80,7 +81,7 @@ const SaleHistoryModal = ({ isOpen, onClose, saleId }) => {
                   {ACTION_LABELS[entry.action] || entry.action}
                 </p>
                 <p className="text-xs text-text-secondary">
-                  {entry.actorName || "Utilisateur"} • {formatDate(entry.createdAt)}
+                  {entry.actorName || entry.details?.canceledByName || "Utilisateur"} • {formatDate(entry.createdAt)}
                 </p>
               </div>
               {entry.reason ? (

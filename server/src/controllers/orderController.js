@@ -1377,9 +1377,9 @@ const updateOrder = async (req, res) => {
 };
 
 const deleteOrder = async (req, res) => {
-  const restaurantLink = await prisma.$queryRawUnsafe('SELECT "id" FROM "restaurantOrders" WHERE "paidOrderId"=$1 AND "tenantId"=$2',req.params.id,req.user.tenantId);
-  if (restaurantLink.length) return res.status(409).json({message:"Une addition restaurant deja reglee ne peut plus etre modifiee ou annulee par cette route."});
   try {
+    const restaurantLink = await prisma.$queryRawUnsafe('SELECT "id" FROM "restaurantOrders" WHERE "paidOrderId"=$1 AND "tenantId"=$2',req.params.id,req.user.tenantId);
+    if(restaurantLink.length) return res.json(await require("../services/restaurantPaidCancellationService").cancelPaidRestaurantSale(req.user,req.params.id,req.body?.reason));
     const deletedOrder = await cancelOrderSale({
       tenantId: req.user.tenantId,
       orderId: req.params.id,
