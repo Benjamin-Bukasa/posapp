@@ -38,16 +38,7 @@ export const changeQuantity = (items, product, delta) => {
           item.stage !== "SERVED",
       );
 
-  const otherQuantity = items
-    .filter((item) => item.id === product.id && item !== current)
-    .reduce((sum, item) => sum + item.cartQty, 0);
-  const quantity = Math.max(
-    0,
-    Math.min(
-      (current?.cartQty || 0) + delta,
-      Math.max(0, Number(product.quantity || 0) - otherQuantity),
-    ),
-  );
+  const quantity = Math.max(0, Math.min(999, (current?.cartQty || 0) + delta));
   if (!quantity) return items.filter((item) => item !== current);
   const next = {
     ...current,

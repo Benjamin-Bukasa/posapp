@@ -1,3 +1,4 @@
+const { consumeSaleStock, accountedSaleStock, adjustAccountedRequirements } = require("../services/cashierStockService");
 const {cashierCategoryWhere}=require("../utils/cashierCategory");
 const {cashierOrderScope}=require("../utils/cashierOrderScope");
 const { randomUUID } = require("crypto");
@@ -372,12 +373,7 @@ const buildSaleFromItems = async ({
       giftBonusPointsUsed: Number(item.giftBonusPointsUsed || 0),
     });
 
-    if (!Array.isArray(article.components) || article.components.length === 0) {
-      throw Object.assign(
-        new Error(`L'article ${article.name} ne peut pas etre vendu sans fiche technique.`),
-        { status: 400 },
-      );
-    }
+    if (!Array.isArray(article.components) || article.components.length === 0) return;
 
     article.components.forEach((component) => {
       if (!component.componentProductId || !component.componentProduct) {
@@ -850,6 +846,7 @@ const cancelOrderSale = async ({
     allowInactiveComponents: true,
   });
 
+  saleSnapshot.inventoryRequirements = await accountedSaleStock(prisma,tenantId,existingOrder.id,saleSnapshot.inventoryRequirements);
   const beforeSnapshot = buildOrderAuditSnapshot(
     await hydrateOrdersWithCurrencyCodes(existingOrder),
   );
@@ -1083,6 +1080,8 @@ const updateOrder = async (req, res) => {
       allowInactiveArticles: true,
       allowInactiveComponents: true,
     });
+    const previousRequirements = previousSaleSnapshot.inventoryRequirements;
+    previousSaleSnapshot.inventoryRequirements = await accountedSaleStock(prisma,req.user.tenantId,existingOrder.id,previousSaleSnapshot.inventoryRequirements);
     const nextSaleSnapshot = await buildSaleFromItems({
       tenantId: req.user.tenantId,
       items: nextItems,
@@ -1090,6 +1089,7 @@ const updateOrder = async (req, res) => {
       allowInactiveArticles: true,
       allowInactiveComponents: true,
     });
+    nextSaleSnapshot.inventoryRequirements = adjustAccountedRequirements(previousRequirements,nextSaleSnapshot.inventoryRequirements,previousSaleSnapshot.inventoryRequirements);
     const normalizedPaymentCurrencyCode = normalizeCurrencyCode(
       paymentCurrencyCode ||
         existingPayment.originalCurrencyCode ||
@@ -1663,31 +1663,6 @@ const createOrder = async (req, res) => {
     });
   }
 
-  const inventoryRows = await prisma.inventory.findMany({
-    where: {
-      tenantId: req.user.tenantId,
-      storageZoneId: resolvedStorageZone.id,
-      productId: { in: [...saleSnapshot.inventoryRequirements.keys()] },
-    },
-    select: {
-      productId: true,
-      quantity: true,
-    },
-  });
-
-  const inventoryMap = new Map(
-    inventoryRows.map((row) => [row.productId, Number(row.quantity || 0)]),
-  );
-
-  for (const [productId, requiredQuantity] of saleSnapshot.inventoryRequirements.entries()) {
-    const availableQuantity = inventoryMap.get(productId) || 0;
-    if (availableQuantity < requiredQuantity) {
-      return res.status(400).json({
-        message: `Insufficient stock for ${saleSnapshot.requirementLabels.get(productId) || productId}.`,
-      });
-    }
-  }
-
   const configuredPoints = computeProgramPoints(total, activeBonusProgram);
   const loyaltyPoints =
     activeBonusProgram
@@ -1775,28 +1750,7 @@ const createOrder = async (req, res) => {
       sourceItems: saleSnapshot.orderItems,
     });
 
-    for (const [productId, requiredQuantity] of saleSnapshot.inventoryRequirements.entries()) {
-      await consumeInventoryLotsFefo(tx, {
-        tenantId: req.user.tenantId,
-        storeId: cashier.storeId,
-        storageZoneId: resolvedStorageZone.id,
-        productId,
-        quantity: requiredQuantity,
-      });
-
-      await tx.inventoryMovement.create({
-        data: {
-          tenantId: req.user.tenantId,
-          productId,
-          storageZoneId: resolvedStorageZone.id,
-          quantity: requiredQuantity,
-          movementType: "OUT",
-          sourceType: "DIRECT",
-          sourceId: order.id,
-          createdById: req.user.id,
-        },
-      });
-    }
+    await consumeSaleStock(tx,req.user,order.id,cashier.storeId,resolvedStorageZone.id,saleSnapshot.inventoryRequirements);
 
     if (customer?.id && totalBonusPointsUsed > 0) {
 

@@ -319,24 +319,6 @@ const CounterList = () => {
 
     event.preventDefault();
 
-    if (!matchedProduct.hasTechnicalSheet) {
-      showToast({
-        title: "Scan impossible",
-        message: "La fiche technique de cet article est manquante.",
-        variant: "warning",
-      });
-      return;
-    }
-
-    if (Number(matchedProduct.quantity || 0) <= 0) {
-      showToast({
-        title: "Stock epuise",
-        message: `Aucun stock disponible pour ${matchedProduct.product}.`,
-        variant: "warning",
-      });
-      return;
-    }
-
     addToCart(matchedProduct);
     setSearch("");
   };
@@ -719,8 +701,6 @@ const CounterList = () => {
                 </div>
               ) : (
                 pagedProducts.map((product) => {
-                  const isOut =
-                    Number(product.quantity) <= 0 || product.hasTechnicalSheet === false;
                   return (
                     <div
                       key={product.id}
@@ -774,19 +754,9 @@ const CounterList = () => {
                       <button
                         type="button"
                         onClick={() => addToCart(product)}
-                        disabled={isOut}
-                        className={[
-                          "rounded-lg px-3 py-2 text-sm font-medium",
-                          isOut
-                            ? "cursor-not-allowed bg-background text-text-secondary dark:bg-surface dark:border dark:border-border"
-                            : "bg-primary text-white hover:bg-primary/90",
-                        ].join(" ")}
+                        className="rounded-lg px-3 py-2 text-sm font-medium bg-primary text-white hover:bg-primary/90"
                       >
-                        {product.hasTechnicalSheet === false
-                          ? "Fiche requise"
-                          : isOut
-                            ? "Épuisé"
-                            : "Ajouter"}
+                        Ajouter
                       </button>
                     </div>
                   );

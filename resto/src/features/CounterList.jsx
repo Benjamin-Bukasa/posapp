@@ -352,7 +352,7 @@ export default function CounterList() {
         (value) => value && String(value).toLowerCase() === code,
       ),
     );
-    if (!product || !product.hasTechnicalSheet || Number(product.quantity) <= 0)
+    if (!product)
       return;
     event.preventDefault();
     changeItem(product, 1);
@@ -622,7 +622,7 @@ export default function CounterList() {
                       className={`stock-chip ${unavailable ? "unavailable" : ""}`}
                     >
                       {unavailable
-                        ? "Indisponible"
+                        ? "Vente autorisée"
                         : `${product.quantity} disponibles`}
                     </span>
                     {inCart && (
@@ -676,7 +676,7 @@ export default function CounterList() {
                         </button>
                         <strong>{inCart.cartQty}</strong>
                         <button
-                          disabled={inCart.cartQty >= Number(product.quantity)}
+                          disabled={inCart.cartQty >= 999}
                           onClick={() => changeItem(product, 1)}
                           aria-label={`Ajouter un ${product.product}`}
                         >
@@ -687,7 +687,6 @@ export default function CounterList() {
                       <button
                         className="add-dish"
                         disabled={
-                          unavailable ||
                           !cashSession ||
                           !editable ||
                           service.busy

@@ -24,10 +24,7 @@ const useCounterStore = create(
       setFilterValues: (filterValues) => set({ filterValues }),
       setSortValues: (sortValues) => set({ sortValues }),
       addToCart: (product) => {
-        const maxQty = Number.isFinite(product.quantity)
-          ? Number(product.quantity)
-          : Number.POSITIVE_INFINITY;
-        if (maxQty <= 0) return;
+        const maxQty = 999;
 
         set((state) => {
           const existing = state.cartItems.find(
@@ -80,9 +77,7 @@ const useCounterStore = create(
           cartItems: state.cartItems
             .map((item) => {
               if (item.id !== id) return item;
-              const maxQty = Number.isFinite(item.quantity)
-                ? Number(item.quantity)
-                : Number.POSITIVE_INFINITY;
+              const maxQty = 999;
               const nextQty = Math.max(
                 0,
                 Math.min(item.cartQty + delta, maxQty),
